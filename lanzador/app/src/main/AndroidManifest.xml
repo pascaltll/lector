@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Para dejar el progreso de NeoReader en la carpeta de KOReader -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <!-- Para poder abrir KOReader (Android 11+ oculta las apps que no se declaran) -->
+    <queries>
+        <package android:name="org.koreader.launcher" />
+        <package android:name="org.koreader.launcher.fdroid" />
+        <package android:name="com.onyx.kreader" />
+    </queries>
+    <application
+        android:label="@string/app_name"
+        android:icon="@drawable/ic_launcher">
+        <activity
+            android:name=".AbrirActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Para que Onyx lo ofrezca como "tienda" -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.APP_MARKET" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <!-- biblioteca://leer?ruta=… : abre el archivo en el lector de Boox
+             biblioteca://salir : vuelve a la pantalla de inicio de la Boox (KOReader queda abierto detrás) -->
+        <activity
+            android:name=".LeerActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="biblioteca" android:host="leer" />
+                <data android:scheme="biblioteca" android:host="progreso" />
+                <data android:scheme="biblioteca" android:host="salir" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

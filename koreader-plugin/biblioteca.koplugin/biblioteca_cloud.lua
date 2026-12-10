@@ -1,0 +1,216 @@
+--[[--
+Sincronización de la biblioteca con una carpeta en la nube por WebDAV.
+
+WebDAV es el estándar que hablan Yandex Disk, Nextcloud, Koofr, Box, pCloud
+(de pago), un NAS Synology/QNAP, etc. Estructura en la nube:
+
+    <carpeta>/Biblioteca/
+        biblioteca.json   catálogo: metadatos y progreso de lectura de cada libro
+        libros/           los archivos (EPUB, PDF…), con el mismo nombre que en la Boox
+
+La sincronización es en los dos sentidos y nunca borra: sube lo que solo está
+en la Boox, baja lo que solo está en la nube y fusiona el catálogo.
+
+Todas las funciones son bloqueantes: se llaman desde un proceso hijo (Jobs).
+--]]
+local http = require("socket.http")
+local ltn12 = require("ltn12")
+local rapidjson = require("rapidjson")
+local socket = require("socket")
+local socketutil = require("socketutil")
+local lfs = require("libs/libkoreader-lfs")
+local Http = require("biblioteca_http")
+
+local Cloud = {}
+
+local function joinUrl(base, ...)
+    local url = base:gsub("/+$", "")
+    for _, seg in ipairs({ ... }) do url = url .. "/" .. Http.enc(seg) end
+    return url
+end
+
+--- Petición WebDAV. Devuelve código, cabeceras, cuerpo.
+local function dav(conf, method, url, opts)
+    opts = opts or {}
+    local chunks = {}
+    local headers = opts.headers or {}
+    headers["User-Agent"] = socketutil.USER_AGENT
+    socketutil:set_timeout(socketutil.FILE_BLOCK_TIMEOUT, socketutil.FILE_TOTAL_TIMEOUT)
+    local code, resp_headers, status = socket.skip(1, http.request{
+        url = url, method = method, headers = headers,
+        user = conf.user ~= "" and conf.user or nil, password = conf.password,
+        source = opts.source, sink = opts.sink or ltn12.sink.table(chunks),
+    })
+    socketutil:reset_timeout()
+    if type(code) ~= "number" then
+        error("sin conexión con " .. conf.url .. " (" .. tostring(status or code) .. ")", 0)
+    end
+    if code == 401 then error("usuario o contraseña incorrectos", 0) end
+    return code, resp_headers, table.concat(chunks)
+end
+
+local function ok(code) return code >= 200 and code < 300 end
+
+local function mkcol(conf, url)
+    local code = dav(conf, "MKCOL", url)
+    -- 405: ya existe
+    if not ok(code) and code ~= 405 then error("no se pudo crear la carpeta " .. url .. " (" .. code .. ")", 0) end
+end
+
+--- Contenido de una carpeta: archivos { [nombre] = tamaño } y subcarpetas { nombre, … }.
+local function list(conf, url)
+    local body = [[<?xml version="1.0"?><a:propfind xmlns:a="DAV:"><a:prop><a:resourcetype/><a:getcontentlength/></a:prop></a:propfind>]]
+    local code, _, res = dav(conf, "PROPFIND", url .. "/", {
+        headers = { ["Content-Type"] = "application/xml", ["Depth"] = "1", ["Content-Length"] = #body },
+        source = ltn12.source.string(body),
+    })
+    if not ok(code) then error("no se pudo listar " .. url .. " (" .. code .. ")", 0) end
+    local files, folders = {}, {}
+    local function decode(x)
+        x = x:gsub("&amp;", "&"):gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&quot;", '"'):gsub("&apos;", "'")
+        x = x:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)
+        x = (x:match("^https?://[^/]+(.*)$") or x):gsub("/+$", "") -- solo la ruta, sin "/" final
+        return x
+    end
+    local self_path = decode(url)
+    for item in res:gmatch("<[^:>]*:?response[^>]*>(.-)</[^:>]*:?response>") do
+        local path = decode(item:match("<[^:>]*:?href[^>]*>(.-)</[^:>]*:?href>") or "")
+        local name = path:match("([^/]+)$") or ""
+        local is_file = item:find("<[^:>]*:?resourcetype%s*/>") or item:find("<[^:>]*:?resourcetype>%s*</[^:>]*:?resourcetype>")
+        if is_file then
+            files[name] = tonumber(item:match("getcontentlength[^>]*>(%d+)<")) or 0
+        elseif path ~= self_path and name ~= "" then -- la propia carpeta también aparece: se descarta
+            folders[#folders + 1] = name
+        end
+    end
+    return files, folders
+end
+
+local function put(conf, url, path)
+    local f = assert(io.open(path, "rb"))
+    local code = dav(conf, "PUT", url, {
+        headers = { ["Content-Length"] = lfs.attributes(path, "size") },
+        source = ltn12.source.file(f),
+    })
+    if not ok(code) then error("no se pudo subir " .. path:match("[^/]+$") .. " (" .. code .. ")", 0) end
+end
+
+local function get(conf, url, path)
+    local f = assert(io.open(path .. ".part", "wb"))
+    local code = dav(conf, "GET", url, { sink = ltn12.sink.file(f) })
+    if not ok(code) then
+        os.remove(path .. ".part")
+        error("no se pudo bajar " .. path:match("[^/]+$") .. " (" .. code .. ")", 0)
+    end
+    os.rename(path .. ".part", path)
+end
+
+--- Comprueba la conexión (y crea las carpetas). Devuelve cuántos libros hay en la nube.
+function Cloud.test(conf)
+    local root = joinUrl(conf.url, "Biblioteca")
+    mkcol(conf, root)
+    mkcol(conf, root .. "/libros")
+    mkcol(conf, root .. "/estudio")
+    local n = 0
+    for _ in pairs(list(conf, root .. "/libros")) do n = n + 1 end
+    return { books = n }
+end
+
+--- Sincroniza. `local_books`: lista de { name, path, size, meta } de la Boox.
+-- `section`: "libros" (Lectura, carpeta plana) o "estudio" (una subcarpeta por materia;
+-- los nombres van como "Materia/archivo.pdf").
+-- Devuelve { up = {...nombres}, down = { {path, meta}... }, total = n }.
+function Cloud.sync(conf, dir, local_books, device, section)
+    section = section or "libros"
+    local key = section == "libros" and "books" or "study"
+    local root = joinUrl(conf.url, "Biblioteca")
+    local base = root .. "/" .. section
+    mkcol(conf, root)
+    mkcol(conf, base)
+
+    -- catálogo remoto
+    local catalog = { version = 1 }
+    local code, _, body = dav(conf, "GET", root .. "/biblioteca.json")
+    if ok(code) then
+        local okj, data = pcall(rapidjson.decode, body)
+        if okj and type(data) == "table" then catalog = data end
+    end
+    if type(catalog[key]) ~= "table" then catalog[key] = {} end
+    local books = catalog[key]
+
+    local remote, folders = list(conf, base)
+    if section ~= "libros" then
+        -- estudio: los archivos están dentro de cada materia
+        remote = {}
+        for _, folder in ipairs(folders) do
+            for name, size in pairs((list(conf, base .. "/" .. Http.enc(folder)))) do
+                remote[folder .. "/" .. name] = size
+            end
+        end
+    end
+    local function remoteUrl(rel)
+        local parts = {}
+        for seg in rel:gmatch("[^/]+") do parts[#parts + 1] = Http.enc(seg) end
+        return base .. "/" .. table.concat(parts, "/")
+    end
+    local made = {}
+    local result = { up = {}, down = {} }
+    local here = {}
+
+    -- subir lo que solo está en la Boox
+    for _, b in ipairs(local_books) do
+        here[b.name] = true
+        if not remote[b.name] then
+            local folder = b.name:match("^(.+)/[^/]+$")
+            if folder and not made[folder] then mkcol(conf, remoteUrl(folder)); made[folder] = true end
+            put(conf, remoteUrl(b.name), b.path)
+            result.up[#result.up + 1] = b.name
+        end
+        local entry = books[b.name] or {}
+        for k, v in pairs(b.meta) do
+            if v ~= nil and k ~= "progress" then entry[k] = v end
+        end
+        -- progreso: se queda el más avanzado
+        if (b.meta.progress or 0) >= (entry.progress or 0) then
+            entry.progress = b.meta.progress
+            entry.status = b.meta.status
+            entry.read_on = device
+        end
+        books[b.name] = entry
+    end
+
+    -- bajar lo que solo está en la nube
+    for name in pairs(remote) do
+        if not here[name] and name:match("%.%w+$") then
+            local path = dir .. "/" .. name
+            local folder = path:match("^(.+)/[^/]+$")
+            if folder then lfs.mkdir(folder) end
+            get(conf, remoteUrl(name), path)
+            result.down[#result.down + 1] = { path = path, meta = books[name] or {} }
+        end
+    end
+
+    catalog.updated = os.time()
+    catalog.updated_by = device
+    local json = rapidjson.encode(catalog, { pretty = true, sort_keys = true })
+    code = dav(conf, "PUT", root .. "/biblioteca.json", {
+        headers = { ["Content-Type"] = "application/json", ["Content-Length"] = #json },
+        source = ltn12.source.string(json),
+    })
+    if not ok(code) then error("no se pudo guardar el catálogo (" .. code .. ")", 0) end
+
+    local total = 0
+    for _ in pairs(remote) do total = total + 1 end
+    result.total = total + #result.up
+    return result
+end
+
+--- Plantillas de dirección para los servicios más comunes.
+Cloud.PRESETS = {
+    { "Yandex Disk", "https://webdav.yandex.ru", "Usuario de Yandex y una contraseña de aplicación (id.yandex.ru → Seguridad)." },
+    { "Nextcloud", "https://SERVIDOR/remote.php/dav/files/USUARIO", "Usuario y contraseña de aplicación de Nextcloud." },
+    { "Koofr", "https://app.koofr.net/dav/Koofr", "Correo y contraseña de aplicación (Koofr → Ajustes → Contraseñas)." },
+    { "Otro WebDAV", "https://", "Cualquier servidor WebDAV: NAS, ownCloud, rclone serve webdav…" },
+}
+
+return Cloud

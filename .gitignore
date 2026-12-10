@@ -1,0 +1,16 @@
+# Compilaciones y cachés
+build/
+.gradle/
+.kotlin/
+*.apk
+# Locales de cada equipo
+local.properties
+.boox_port
+.idea/
+*.iml
+# Capturas de prueba
+.shots/
+# Claves
+*.jks
+*.keystore
+.env
