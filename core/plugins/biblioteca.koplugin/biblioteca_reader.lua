@@ -97,6 +97,7 @@ function R.list(o, page)
         elseif ges.direction == "east" then dlg.onPrevPage() end
         return true
     end
+    dlg.onPageButton = function(_, d) reopen((page or 1) + d) end -- botones laterales
     UIManager:show(dlg, "flashui")
     return dlg
 end
@@ -181,7 +182,6 @@ function R.gotoDialog(ui)
             { text = "Ir", is_enter_default = true, callback = go },
         } },
     }
-    dlg.onPageButton = function(_, d) reopen((page or 1) + d) end -- botones laterales
     UIManager:show(dlg)
     dlg:onShowKeyboard()
 end
