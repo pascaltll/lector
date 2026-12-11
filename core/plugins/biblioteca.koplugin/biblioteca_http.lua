@@ -81,7 +81,7 @@ end
 local REDIRECTS = { [301] = true, [302] = true, [303] = true, [307] = true, [308] = true }
 
 -- make_sink() se llama en cada intento para empezar con un destino limpio.
-local function request(url, make_sink, block_timeout, total_timeout, method, extra_headers)
+local function request(url, make_sink, block_timeout, total_timeout, method, extra_headers, body)
     method = method or "GET"
     local retried = {} -- origen -> ya reintentamos tras un 401
     for _ = 1, 8 do
@@ -93,9 +93,11 @@ local function request(url, make_sink, block_timeout, total_timeout, method, ext
             method = method,
             redirect = false,
             sink = make_sink(),
+            source = body and ltn12.source.string(body) or nil, -- uno nuevo en cada intento (Digest repite la petición)
             headers = (function()
                 local h = { ["Accept-Encoding"] = "identity", ["User-Agent"] = socketutil.USER_AGENT,
-                    Authorization = authorization(login, method, url) }
+                    Authorization = authorization(login, method, url),
+                    ["Content-Length"] = body and #body or nil }
                 for k, v in pairs(extra_headers or {}) do h[k] = v end
                 return h
             end)(),
@@ -138,6 +140,14 @@ function M.getJSON(url, headers)
     local ok, data = pcall(JSON.decode, body, JSON.decode.simple)
     if not ok or type(data) ~= "table" then return nil, "respuesta no válida" end
     return data
+end
+
+--- Petición con cuerpo (PATCH, POST…). Devuelve el código, o nil y el error si no hubo conexión.
+function M.send(method, url, body, headers)
+    local code, _, status = request(url, function() return ltn12.sink.null() end,
+        socketutil.LARGE_BLOCK_TIMEOUT, socketutil.LARGE_TOTAL_TIMEOUT, method, headers, body)
+    if not code then return nil, tostring(status or "sin conexión") end
+    return code
 end
 
 --- Descarga un archivo a disco. Devuelve true o nil, error.

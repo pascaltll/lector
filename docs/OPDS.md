@@ -124,4 +124,10 @@ Límites conocidos: con páginas de 12 MB, cada giro tarda 9–20 s (el servidor
 
 `opds.koplugin` de KOReader retirado (2 491 líneas), junto a su entrada en `pluginloader.lua` y en el menú de búsqueda. Verificado en el dispositivo que la app abre y que explorar, buscar, descargar y leer en streaming funcionan sin él.
 
-Pendiente: progreso hacia Komga (`lastRead`), zoom en el visor, portadas en la lista de carpetas.
+## Cierre de los tres pendientes
+
+- **Progreso hacia Komga.** Komga *no* anota la página al servirla por PSE (comprobado: sigue sin progreso tras pedir páginas). Se le avisa con `PATCH /api/v1/books/{id}/read-progress` (`{page, completed}`, página de base 1 como el visor). Se envía 4 s después del último giro y, al cerrar, lo último sin esperar; llegar a la última página marca «completado». Abrir el visor **no** envía nada (si no, una Boox recién instalada pisaría con la página 1 el progreso real del servidor). Kavita lo anota solo al servir las páginas, así que no se le envía. La dirección de la API sale de la del streaming (`O.progressEndpoint`; funciona también con Komga detrás de un prefijo). Hace falta `Http.send` (método y cuerpo con la misma negociación Basic/Digest). Probado contra el Komga real: 204, 404 con un libro inexistente y 401 con la contraseña mala; en la Boox, página 5 → «5», última → «completado», salir rápido desde la 2 → «2» y la ficha dice «Continuar en la página 2 de 6».
+- **Zoom.** Pellizcar hacia afuera, o «Ampliar esta página» en el menú, abre la página en el visor de imágenes de KOReader (zoom, desplazar, girar, tamaño original). Detalle que costó: el visor de cómics es una ventana modal y KOReader coloca las no modales *debajo*; el zoom necesita `modal = true`.
+- **Portadas en las carpetas.** Se leen del feed (Kavita las trae en cada serie). Komga no las pone en OPDS, pero se derivan de `/api/v1/series/{id}/thumbnail` (no en listas como `latest`). Se muestran solo si la mayoría de las carpetas de la lista las tienen (la raíz de Komga y los autores de Calibre quedan como antes) y una miniatura que ya falló (404) deja esa fila sin ella.
+
+Pendiente: seguir en la página que dice el servidor al abrir (hoy solo se envía, no se lee), y que el zoom conserve la página al girar el dispositivo.

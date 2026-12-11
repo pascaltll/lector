@@ -17,6 +17,7 @@ local UIManager = require("ui/uimanager")
 local MUTED, px, thin, tap = Kit.MUTED, Kit.px, Kit.thin, Kit.tap
 local row, vs, hs, gap, vgap, rule, box, txt, para, pill, button, measure =
     Kit.row, Kit.vs, Kit.hs, Kit.gap, Kit.vgap, Kit.rule, Kit.box, Kit.txt, Kit.para, Kit.pill, Kit.button, Kit.measure
+local lfs = require("libs/libkoreader-lfs")
 local UI = require("biblioteca_ui")
 
 local GRID = 8 -- libros por página
@@ -152,7 +153,18 @@ function UI:page_browse(bodyH)
         return items
     end
 
-    local rowH = px(64)
+    -- con portadas (Komga, Kavita…) las filas son más altas; sin ellas (Calibre, autores…) como siempre
+    -- (si solo unas pocas las tienen, como en la raíz de Komga, la lista quedaría despareja)
+    local function cover_of(f) -- la ficha de portada de una carpeta (nil si no tiene o si ya falló al bajarla)
+        if not f.cover_url then return nil end
+        local book = { source_id = "opds-" .. b.cat.id, id = f.url, title = f.title, cover_url = f.cover_url }
+        if lfs.attributes(self.store:coverPath(book) .. ".none", "mode") then return nil end
+        return book
+    end
+    local covered = 0
+    for _, f in ipairs(v.folders) do if cover_of(f) then covered = covered + 1 end end
+    local withCovers = covered > 0 and covered * 2 >= #v.folders
+    local rowH = withCovers and px(86) or px(64)
     local pagerH = px(52)
     local per = math.max(3, math.floor((bodyH - measure(items) - pagerH - px(8)) / (rowH + thin(1))))
     local nf, nb = #v.folders, #v.books
@@ -169,9 +181,14 @@ function UI:page_browse(bodyH)
         for i = (e.page - 1) * per + 1, math.min(nf, e.page * per) do
             local f = v.folders[i]
             local chev = txt("›", "sans", 24)
-            local name = txt(f.title ~= "" and f.title or "Carpeta", "serif", 18, { bold = true, max_width = CW - chev:getSize().w - px(24) })
-            add(tap(box(CW, rowH, row(name, gap(CW - name:getSize().w - chev:getSize().w), chev)), function() self:browseInto(f) end),
-                rule(CW, thin(1)))
+            local cover = withCovers and cover_of(f)
+            local thumb = cover and self:cover(cover, px(48), px(70))
+            local lead = thumb and row(thumb, hs(16)) or nil
+            local room = CW - chev:getSize().w - px(24) - (lead and lead:getSize().w or 0)
+            local name = txt(f.title ~= "" and f.title or "Carpeta", "serif", 18, { bold = true, max_width = room })
+            local line = lead and row(lead, name, gap(CW - lead:getSize().w - name:getSize().w - chev:getSize().w), chev)
+                or row(name, gap(CW - name:getSize().w - chev:getSize().w), chev)
+            add(tap(box(CW, rowH, line), function() self:browseInto(f) end), rule(CW, thin(1)))
         end
     else
         add(vs(10))

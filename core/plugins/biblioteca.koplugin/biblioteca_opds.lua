@@ -261,6 +261,21 @@ end
 
 --- Entradas Atom (OPDS 1.x). Devuelve los libros y las carpetas (series, autores…):
 -- direcciones de catálogos que contienen más libros.
+--- Komga no anota qué página leíste al pedírsela por PSE: hay que decírselo. Devuelve la dirección de
+-- su API de progreso para un libro cuya dirección de streaming es la de Komga, o nil (Kavita lo
+-- anota solo al servir las páginas).
+function O.progressEndpoint(stream_url)
+    local prefix, id = tostring(stream_url or ""):match("^(https?://.-)/opds/v1%.%d/books/([^/?#]+)/pages/")
+    if prefix and id then return prefix .. "/api/v1/books/" .. id .. "/read-progress" end
+end
+
+--- Komga no pone miniatura en las entradas de sus series, pero tiene un punto para pedirla.
+function O.folderCover(url)
+    local prefix, id = tostring(url or ""):match("^(https?://.-)/opds/v1%.%d/series/([^/?#]+)$")
+    -- los identificadores de Komga llevan mayúsculas o cifras; «latest», «new»… son listas, no series
+    if prefix and id and id:find("[%u%d]") then return prefix .. "/api/v1/series/" .. id .. "/thumbnail" end
+end
+
 function O.booksFromAtom(feed, base, source_id)
     local books, folders, subs, seen_books = {}, {}, {}, {}
     for _, entry in ipairs((feed.feed or feed).entry or {}) do
@@ -285,7 +300,8 @@ function O.booksFromAtom(feed, base, source_id)
         end
         if #formats == 0 and not stream and folder then
             folders[#folders + 1] = folder
-            subs[#subs + 1] = { title = cleanTitle(plain(entry.title)), url = folder }
+            subs[#subs + 1] = { title = cleanTitle(plain(entry.title)), url = folder,
+                cover_url = thumb or cover or O.folderCover(folder) }
         end
         local authors = joinNames(entry.author or {})
         local language = text(entry["dcterms:language"] or entry["dc:language"])

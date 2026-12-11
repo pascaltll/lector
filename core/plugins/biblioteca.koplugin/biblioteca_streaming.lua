@@ -6,7 +6,8 @@ El servidor da cada página como una imagen suelta. Aquí se bajan de una en una
 Al cerrar se borran: leer así no ocupa espacio en el lector.
 
 Toque: borde izquierdo página anterior, borde derecho página siguiente, centro menú.
-También deslizando o con los botones de página.
+También deslizando o con los botones de página. Pellizcar hacia afuera (o «Ampliar» en el
+menú) abre la página en el visor de imágenes de KOReader: zoom, desplazar y girar.
 
 Añade sus métodos a la ventana de Biblioteca (biblioteca_ui).
 --]]
@@ -15,9 +16,11 @@ local Device = require("device")
 local Dialogs = require("biblioteca_dialogs")
 local GestureRange = require("ui/gesturerange")
 local Http = require("biblioteca_http")
+local ImageViewer = require("ui/widget/imageviewer")
 local ImageWidget = require("ui/widget/imagewidget")
 local Jobs = require("biblioteca_jobs")
 local NetworkMgr = require("ui/network/manager")
+local O = require("biblioteca_opds")
 local UIManager = require("ui/uimanager")
 local lfs = require("libs/libkoreader-lfs")
 local logger = require("logger")
@@ -25,6 +28,7 @@ local util = require("util")
 local UI = require("biblioteca_ui")
 
 local PREFETCH = 2 -- páginas que se preparan por delante
+local PROGRESS_DELAY = 4 -- segundos sin pasar de página antes de avisar al servidor
 
 local function key(book) return tostring(book.source_id) .. "|" .. tostring(book.id) end
 
@@ -107,6 +111,36 @@ function UI:showStream(book)
         end)
     end
 
+    -- Komga no anota la página al servirla: se le avisa (con retardo, para no enviar una por cada giro).
+    local endpoint = O.progressEndpoint(book.stream.url)
+    local sent_page, sending = cur -- la página con la que se abre no se envía: no se ha leído nada
+    local sendProgress
+    local function scheduleProgress()
+        if not endpoint then return end
+        UIManager:unschedule(sendProgress)
+        UIManager:scheduleIn(PROGRESS_DELAY, sendProgress)
+    end
+    sendProgress = function()
+        if not endpoint or sending or cur == sent_page then return end
+        local page = cur
+        local body = string.format('{"page":%d,"completed":%s}', page, page >= count and "true" or "false")
+        sending = true
+        Jobs.run(function()
+            local code, err = Http.send("PATCH", endpoint, body, { ["Content-Type"] = "application/json" })
+            if not code then error(err, 0) end
+            if code >= 300 then error("el servidor respondió " .. code, 0) end
+            return { page = page }
+        end, function(res, err)
+            sending = false
+            if res then
+                sent_page = res.page
+                if cur ~= sent_page then scheduleProgress() end -- pasó de página mientras se enviaba
+            else
+                logger.info("Biblioteca: no se pudo enviar el progreso al servidor:", err)
+            end
+        end)
+    end
+
     local function prefetch()
         for n = cur + 1, math.min(count, cur + PREFETCH) do fetch(n) end
     end
@@ -114,6 +148,7 @@ function UI:showStream(book)
     local function show(n)
         cur = math.max(1, math.min(count, n))
         remember(store, book, cur)
+        scheduleProgress()
         if dlg then dlg:rebuild() end
         local shown = cur
         fetch(cur, function()
@@ -155,10 +190,25 @@ function UI:showStream(book)
         return k.box(SW, SH, k.col(body, k.rule(SW, k.thin(1)), foot), { bg = PAPER, valign = "top" })
     end
 
+    -- zoom, desplazamiento y giro con el visor de imágenes de KOReader (ya evita la caché de 8 MB)
+    local function zoom()
+        if not cached(cur) then return end
+        local ok, err = pcall(function()
+            -- modal: las ventanas modales (este visor lo es) tapan a las que no, y el zoom quedaría debajo
+            UIManager:show(ImageViewer:new{ file = path(cur), fullscreen = true, with_title_bar = false,
+                buttons_visible = true, scale_factor = 0, modal = true })
+        end)
+        if not ok then
+            logger.warn("Biblioteca: no se pudo abrir el zoom:", err)
+            UIManager:show(Dialogs.Toast:new{ text = "No se pudo ampliar la página" })
+        end
+    end
+
     local function menu()
         UIManager:show(Dialogs.Sheet:new{
             title = book.title,
             buttons = {
+                { { text = "Ampliar esta página", callback = zoom } },
                 { { text = "Ir al inicio", callback = function() show(1) end },
                   { text = "A la mitad", callback = function() show(math.ceil(count / 2)) end },
                   { text = "Al final", callback = function() show(count) end } },
@@ -172,7 +222,9 @@ function UI:showStream(book)
     dlg.ges_events = { -- pantalla completa: no hay «fuera» que cierre el visor
         TapStream = { GestureRange:new{ ges = "tap", range = dlg.dimen } },
         SwipeStream = { GestureRange:new{ ges = "swipe", range = dlg.dimen } },
+        SpreadStream = { GestureRange:new{ ges = "spread", range = dlg.dimen } },
     }
+    dlg.onSpreadStream = function() zoom(); return true end
     dlg.onTapStream = function(_, _, ges)
         if Dialogs.settling() then return true end
         local x = ges.pos.x
@@ -197,6 +249,8 @@ function UI:showStream(book)
     -- al cerrar, las páginas bajadas se borran
     local closing = dlg.onCloseWidget
     dlg.onCloseWidget = function(self)
+        UIManager:unschedule(sendProgress)
+        sendProgress() -- lo último que leíste, sin esperar el retardo
         if last_image then pcall(last_image.free, last_image); last_image = nil end
         for name in lfs.dir(dir) do
             if name ~= "." and name ~= ".." then os.remove(dir .. "/" .. name) end
