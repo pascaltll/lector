@@ -21,6 +21,7 @@ local socketutil = require("socketutil")
 local lfs = require("libs/libkoreader-lfs")
 local Http = require("biblioteca_http")
 local Lector = require("biblioteca_lector")
+local Position = require("biblioteca_position")
 
 local Cloud = {}
 
@@ -201,6 +202,17 @@ function Cloud.sync(conf, dir, local_books, device, section)
             get(conf, remoteUrl(name), path)
             result.down[#result.down + 1] = { path = path, meta = books[name] or {} }
         end
+    end
+
+    -- página donde te quedaste (solo con la laptop)
+    if conf.lector_id then
+        local laptop = {}
+        local lcode, _, lbody = dav(conf, "GET", root .. "/laptop.json")
+        if ok(lcode) then
+            local okj, data = pcall(rapidjson.decode, lbody)
+            if okj and type(data) == "table" then laptop = data end
+        end
+        result.positions = Position.run(catalog, laptop, section, local_books)
     end
 
     catalog.updated = os.time()

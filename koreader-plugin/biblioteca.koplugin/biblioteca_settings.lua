@@ -459,7 +459,12 @@ function UI:syncCloud()
                 local all_last = self.store:get("cloud_last_by", {})
                 all_last[section] = { time = os.time(), up = #res.up, down = #res.down, total = res.total }
                 self.store:set("cloud_last_by", all_last)
-                UIManager:show(Notification:new{ text = string.format("Nube: %d subidos, %d bajados", #res.up, #res.down) })
+                local text = string.format("Nube: %d subidos, %d bajados", #res.up, #res.down)
+                local pos = res.positions
+                if pos and pos.received + pos.sent > 0 then
+                    text = text .. string.format(" · páginas: %d recibidas, %d enviadas", pos.received, pos.sent)
+                end
+                UIManager:show(Notification:new{ text = text })
                 if w then w._lib = nil end
             end
             if w then w:refresh("ui") end
