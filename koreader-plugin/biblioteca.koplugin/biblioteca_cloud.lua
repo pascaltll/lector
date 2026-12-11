@@ -303,17 +303,6 @@ function Cloud.fetchMarks(conf)
         books = readJson(conf, "marcas-libros.json") }
 end
 
---- La actualización publicada para un canal (tabla vacía si no hay ninguna).
-function Cloud.fetchUpdate(conf, channel)
-    locate(conf)
-    return readJson(conf, "actualizaciones/" .. channel .. ".json")
-end
-
-function Cloud.downloadUpdate(conf, name, path)
-    locate(conf)
-    get(conf, joinUrl(conf.url, "Biblioteca", "actualizaciones", name), path)
-end
-
 --- Guarda en el catálogo los subrayados de un documento. `field` es
 -- "annotations" (PDF) o "epub_marks" (libros sin páginas fijas).
 function Cloud.pushMarks(conf, key, annotations, deleted, field)

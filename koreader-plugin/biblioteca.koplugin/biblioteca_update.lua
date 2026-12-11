@@ -1,10 +1,12 @@
 --[[--
-Actualizaciones de nuestra app, desde tu laptop.
+Actualizaciones de nuestra app.
 
-`app/publicar.sh` deja en la bóveda  Biblioteca/actualizaciones/<canal>.json  y el
-APK. Aquí se compara con la versión instalada, se descarga, se comprueba que
-llegó entero y se le pide a Android que lo instale. Android solo acepta un APK
-firmado con la misma clave que el instalado.
+Lector (producción) mira la última versión publicada en GitHub: `app/publicar.sh`
+sube allí  prod.json  y el APK. Aquí se compara con la instalada, se descarga, se
+comprueba que llegó entero y se le pide a Android que lo instale. Android solo
+acepta un APK firmado con la misma clave que el instalado.
+
+Lector dev no busca nada: se instala desde la laptop por ADB.
 --]]
 local Update = {}
 
@@ -45,18 +47,25 @@ local function sha256(path)
     return update()
 end
 
---- Bloqueante (va en un proceso hijo): el manifiesto publicado y la dirección usada.
-function Update.fetch(conf, channel)
-    local Cloud = require("biblioteca_cloud")
-    local manifest = Cloud.fetchUpdate(conf, channel)
-    return { manifest = manifest, url = conf.url }
+--- Dirección de un archivo de la última versión publicada.
+function Update.link(repo, file)
+    return "https://github.com/" .. repo .. "/releases/latest/download/" .. file
+end
+
+--- Bloqueante (va en un proceso hijo): el manifiesto publicado.
+function Update.fetch(repo)
+    local manifest, err, code = require("biblioteca_http").getJSON(Update.link(repo, "prod.json"))
+    if code == 404 then error("todavía no hay ninguna versión publicada", 0) end
+    if not manifest then error(err, 0) end
+    return { manifest = manifest }
 end
 
 --- Bloqueante: descarga el APK y comprueba su huella.
-function Update.download(conf, manifest, dir)
+function Update.download(repo, manifest, dir)
     require("util").makePath(dir)
     local path = dir .. "/" .. manifest.file
-    require("biblioteca_cloud").downloadUpdate(conf, manifest.file, path)
+    local ok, err = require("biblioteca_http").download(Update.link(repo, manifest.file), path)
+    if not ok then error(err, 0) end
     if sha256(path) ~= manifest.sha256:lower() then
         os.remove(path)
         error("la descarga llegó incompleta; vuelve a intentarlo", 0)
@@ -65,7 +74,7 @@ function Update.download(conf, manifest, dir)
 end
 
 --- Pregunta si instalar, descarga y lanza el instalador de Android.
-local function offer(conf, manifest)
+local function offer(repo, manifest)
     local UIManager = require("ui/uimanager")
     local Dialogs = require("biblioteca_dialogs")
     local Jobs = require("biblioteca_jobs")
@@ -77,7 +86,7 @@ local function offer(conf, manifest)
             local waiting = Dialogs.Alert:new{ text = "Descargando la actualización…" }
             UIManager:show(waiting)
             local dir = downloadDir()
-            Jobs.run(function() return Update.download(conf, manifest, dir) end, function(res, err)
+            Jobs.run(function() return Update.download(repo, manifest, dir) end, function(res, err)
                 UIManager:close(waiting)
                 if not res then
                     UIManager:show(Dialogs.Alert:new{ text = "No se pudo actualizar: " .. tostring(err) })
@@ -93,21 +102,22 @@ local function offer(conf, manifest)
 end
 
 --- Buscar actualizaciones. Con `quiet`, solo avisa si hay una.
-function Update.check(store, quiet)
+function Update.check(quiet)
     local UIManager = require("ui/uimanager")
     local Dialogs = require("biblioteca_dialogs")
     local function say(text)
         if not quiet then UIManager:show(Dialogs.Alert:new{ text = text }) end
     end
-    local current, conf = Update.current(), store:get("cloud")
+    local current = Update.current()
     if not current then return say("Esta copia no es nuestra app compilada.") end
-    if not conf or not conf.lector_id then return say("Primero vincula tu laptop en «Nube».") end
-    local Jobs = require("biblioteca_jobs")
-    Jobs.run(function() return Update.fetch(conf, current.channel) end, function(res, err)
-        if not res then return say("No pude consultar tu laptop.\n\n" .. tostring(err)) end
+    if current.channel ~= "prod" then
+        return say("Lector dev (" .. current.version .. ") se actualiza desde la laptop, por Wi-Fi.")
+    end
+    if not current.repo then return say("Esta versión no sabe de qué repositorio actualizarse.") end
+    require("biblioteca_jobs").run(function() return Update.fetch(current.repo) end, function(res, err)
+        if not res then return say("No pude consultar GitHub.\n\n" .. tostring(err)) end
         if Update.newer(current, res.manifest) then
-            conf.url = res.url
-            offer(conf, res.manifest)
+            offer(current.repo, res.manifest)
         else
             say("Ya tienes la última versión (" .. current.version .. ").")
         end
@@ -116,11 +126,12 @@ end
 
 --- Una vez al día, sin molestar si no hay nada.
 function Update.daily(store)
-    if not Update.current() then return end
+    local current = Update.current()
+    if not current or current.channel ~= "prod" then return end
     local today = os.date("%Y-%m-%d")
     if store:get("update_checked") == today then return end
     store:set("update_checked", today)
-    Update.check(store, true)
+    Update.check(true)
 end
 
 return Update

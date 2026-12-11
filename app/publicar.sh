@@ -1,30 +1,31 @@
 #!/usr/bin/env bash
-# Compila y publica una versión para que la Boox se actualice sola.
-# Uso: app/publicar.sh dev|prod "qué cambió"
+# Publica una versión de Lector en GitHub; la Boox se actualiza desde ahí.
+# Uso: app/publicar.sh "qué cambió"      (desde main, con app/VERSION ya subido)
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
-CANAL="${1:?uso: app/publicar.sh dev|prod \"qué cambió\"}"
-NOTAS="${2:-}"
-BOVEDA="${BIBLIOTECA_BOVEDA:-$HOME/Documents/2027}"
-DESTINO="$BOVEDA/Biblioteca/actualizaciones"
+NOTAS="${1:?uso: app/publicar.sh \"qué cambió\"}"
+VERSION="$(cat app/VERSION)"
+TAG="v$VERSION"
 
-app/compilar.sh "$CANAL"
-mkdir -p "$DESTINO"
-python3 -I - "dist/$CANAL.json" "$DESTINO" "$NOTAS" <<'PY'
-import hashlib, json, pathlib, shutil, sys
-manifest_file, dest, notes = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]
-manifest = json.loads(manifest_file.read_text())
-apk = manifest_file.parent / manifest["file"]
-manifest["sha256"] = hashlib.sha256(apk.read_bytes()).hexdigest()
-manifest["notes"] = notes
-old = dest / f"{manifest['channel']}.json"
-previous = json.loads(old.read_text()).get("file") if old.exists() else None
-shutil.copy(apk, dest / apk.name)
-# el manifiesto al final: así nunca apunta a un APK a medio copiar
-tmp = dest / f".{manifest['channel']}.json"
-tmp.write_text(json.dumps(manifest, ensure_ascii=False))
-tmp.replace(old)
-if previous and previous != apk.name:
-    (dest / previous).unlink(missing_ok=True)
-print(f"Publicada {manifest['version']} en el canal {manifest['channel']}.")
+command -v gh >/dev/null || { echo "Falta GitHub CLI: sudo dnf install gh && gh auth login" >&2; exit 1; }
+[[ -s app/REPO ]] || { echo "Falta app/REPO (usuario/repositorio)." >&2; exit 1; }
+REPO="$(cat app/REPO)"
+if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+  echo "La versión $VERSION ya existe: sube el número en app/VERSION." >&2; exit 1
+fi
+
+app/compilar.sh prod
+python3 -I - dist/prod.json "$NOTAS" <<'PY'
+import hashlib, json, pathlib, sys
+f = pathlib.Path(sys.argv[1])
+manifest = json.loads(f.read_text())
+manifest["sha256"] = hashlib.sha256((f.parent / manifest["file"]).read_bytes()).hexdigest()
+manifest["notes"] = sys.argv[2]
+f.write_text(json.dumps(manifest, ensure_ascii=False))
 PY
+
+git tag "$TAG"
+git push origin main "$TAG"
+gh release create "$TAG" "dist/lector-$VERSION.apk" dist/prod.json \
+  --repo "$REPO" --title "Lector $VERSION" --notes "$NOTAS"
+echo "Publicada $VERSION en https://github.com/$REPO/releases"

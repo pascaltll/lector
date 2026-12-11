@@ -92,8 +92,10 @@ shutil.copytree(AQUI.parent / "koreader-plugin/biblioteca.koplugin", plugin)
 fuentes = AQUI.parent / "koreader-plugin/fonts"
 for fuente in fuentes.glob("*.ttf"):
     shutil.copy(fuente, ko / "resources/fonts" / fuente.name)
+repo = (AQUI / "REPO").read_text().strip() if (AQUI / "REPO").exists() else ""
 (plugin / "biblioteca_version.lua").write_text(
-    f'return {{ code = {numero}, version = "{version}", channel = "{canal}" }}\n')
+    f'return {{ code = {numero}, version = "{version}", channel = "{canal}"'
+    + (f', repo = "{repo}"' if repo else "") + ' }\n')
 cambiar(ko / "frontend/pluginloader.lua", '''    return discovered
 end''', '''    -- Si un plugin está dos veces, vale el último: el de la carpeta de datos.
     local last, unique = {}, {}

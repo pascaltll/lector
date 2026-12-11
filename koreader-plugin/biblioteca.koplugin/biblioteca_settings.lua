@@ -103,7 +103,7 @@ function UI:page_settings(bodyH)
             { "Actualizaciones", (function()
                 local v = require("biblioteca_update").current()
                 return v and ("Versión " .. v.version .. " · toca para buscar otra") or "Instalación suelta del plugin"
-            end)(), function() require("biblioteca_update").check(self.store) end },
+            end)(), function() require("biblioteca_update").check() end },
         } },
         { "ARCHIVOS", {
             { study and "Carpeta de Estudio" or "Carpeta de Lectura", self.store:downloadDir(), function() self:chooseDir() end },
