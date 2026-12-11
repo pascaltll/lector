@@ -344,10 +344,26 @@ function Arxiv.search(query)
 end
 
 local byId = { gutenberg = Gutenberg, openlibrary = OpenLibrary, archive = InternetArchive, github = GitHub, arxiv = Arxiv }
+local list = { Gutenberg, OpenLibrary, InternetArchive, GitHub, Arxiv }
+
+--- Catálogos OPDS del usuario: se añaden al final de la lista, quitando los anteriores.
+local function setCatalogs(catalogs)
+    for i = #list, 1, -1 do
+        if list[i].catalog then byId[list[i].id] = nil; table.remove(list, i) end
+    end
+    local Opds = require("biblioteca_opds")
+    for _, cat in ipairs(catalogs or {}) do
+        local source = Opds.source(cat)
+        list[#list + 1] = source
+        byId[source.id] = source
+    end
+    Http.setCredentials(catalogs)
+end
 
 return {
-    list = { Gutenberg, OpenLibrary, InternetArchive, GitHub, Arxiv },
+    list = list,
     byId = byId,
+    setCatalogs = setCatalogs,
     LANGUAGES = {
         { "", "Todos" }, { "es", "Español" }, { "en", "Inglés" }, { "fr", "Francés" },
         { "de", "Alemán" }, { "it", "Italiano" }, { "pt", "Portugués" }, { "la", "Latín" },

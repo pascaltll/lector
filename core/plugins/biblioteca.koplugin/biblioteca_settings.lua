@@ -84,6 +84,7 @@ function UI:page_settings(bodyH)
         { "BUSCAR", {
             { "Idioma de búsqueda", langName(self.store:lang()), function() self:chooseLang() end },
             { "Fuentes", table.concat(names, ", "), function() self:chooseSources() end },
+            { "Mis catálogos", self:catalogsSummary(), function() self:chooseCatalogs() end },
             { "Portadas de internet", self.store:showCovers() and "Activadas: se descargan las portadas reales"
                 or "Desactivadas: solo portadas tipográficas", function()
                     self.store:set("real_covers", not self.store:showCovers()); self:refresh("ui")

@@ -70,6 +70,7 @@ function UI:init()
     self.screen = self.screen or "home"
     self.lib_page, self.lib_filter = 1, nil
     Sources.byId.github.token = self.store:get("github_token")
+    Sources.setCatalogs(self:catalogs())
     if Device:hasKeys() then
         local Input = Device.input
         self.key_events = {
@@ -352,7 +353,7 @@ end
 -- Las pantallas añaden sus métodos a UI (cada una hace require("biblioteca_ui")).
 package.loaded["biblioteca_ui"] = UI
 for _, screen in ipairs({ "home", "search", "detail", "library", "study", "study_queue", "study_notes",
-    "settings", "settings_screen", "settings_cloud" }) do
+    "settings", "settings_screen", "settings_cloud", "settings_catalogs" }) do
     require("biblioteca_" .. screen)
 end
 

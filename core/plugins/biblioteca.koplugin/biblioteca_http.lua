@@ -11,8 +11,30 @@ local ltn12 = require("ltn12")
 local socket = require("socket")
 local socket_url = require("socket.url")
 local socketutil = require("socketutil")
+local mime = require("mime")
 
 local M = {}
+
+-- Usuario y contraseña de los catálogos privados: solo se envían al servidor al que
+-- pertenecen (mismo esquema, dirección y puerto), también tras una redirección.
+local logins = {}
+
+local function origin(url)
+    local parts = socket_url.parse(url or "")
+    if not (parts and parts.host and parts.scheme) then return nil end
+    return parts.scheme .. "://" .. parts.host:lower() .. ":" .. (parts.port or (parts.scheme == "https" and "443" or "80"))
+end
+
+--- Registra los catálogos con usuario: lista de { url, user, pass }.
+function M.setCredentials(list)
+    logins = {}
+    for _, c in ipairs(list or {}) do
+        local key = origin(c.url)
+        if key and (c.user or "") ~= "" then
+            logins[key] = "Basic " .. mime.b64(c.user .. ":" .. (c.pass or ""))
+        end
+    end
+end
 
 local REDIRECTS = { [301] = true, [302] = true, [303] = true, [307] = true, [308] = true }
 
@@ -26,7 +48,8 @@ local function request(url, make_sink, block_timeout, total_timeout, method, ext
             redirect = false,
             sink = make_sink(),
             headers = (function()
-                local h = { ["Accept-Encoding"] = "identity", ["User-Agent"] = socketutil.USER_AGENT }
+                local h = { ["Accept-Encoding"] = "identity", ["User-Agent"] = socketutil.USER_AGENT,
+                    Authorization = logins[origin(url) or ""] }
                 for k, v in pairs(extra_headers or {}) do h[k] = v end
                 return h
             end)(),

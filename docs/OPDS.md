@@ -63,3 +63,16 @@ Estimación: unas 400 líneas nuevas contra 2.491.
 - ¿Se usa navegar por categorías (carpetas) o basta con buscar?
 - ¿Hay un servidor propio (Calibre, Kavita…) con usuario y contraseña?
 - ¿Se usan cómics por streaming o la sincronización automática?
+
+## Estado
+
+**Fase A hecha** (`biblioteca_opds.lua`, `biblioteca_settings_catalogs.lua`):
+- Lee catálogos OPDS 1.x (Atom) y 2.0 (JSON), con enlaces relativos y varios autores.
+- Descubre la búsqueda por OpenSearch o por plantilla (`{searchTerms}`, `{?query}`).
+- Usuario y contraseña (Basic) solo hacia el servidor de cada catálogo (`Http.setCredentials`).
+- Ajustes → Buscar → «Mis catálogos»: añadir, editar, probar y borrar. Viene textos.info.
+- Probado en la Boox con textos.info: buscar, ver la ficha, descargar y abrir el EPUB.
+
+Pendiente: probar contra un Calibre o Kavita reales, navegar por carpetas (fase C),
+cómics por streaming (fase B), y rehacer el diálogo de añadir catálogo con nuestro estilo
+(hoy usa el de KOReader, igual que el de la nube). La búsqueda lee solo la primera página.
