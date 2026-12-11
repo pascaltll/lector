@@ -285,8 +285,7 @@ local function resultBar(self, index)
                 k.vs(10), row, k.vs(14),
             }
             items.align = "left"
-            return k.box(SW, k.measure(items) + k.thin(3), k.col(k.rule(SW, k.thin(3)), k.row(k.gap(M), k.VG(items))),
-                { bg = PAPER, valign = "top" })
+            return k.sheet(SW, M, items)
         end,
     }
     UIManager:show(dlg)
@@ -450,8 +449,7 @@ function R.textSheet(ui, back)
         end
         add(more); add(k.vs(10)); add(done); add(k.vs(22))
         items.align = "left"
-        return k.box(SW, k.measure(items) + k.thin(3), k.col(k.rule(SW, k.thin(3)), k.row(k.gap(M), k.VG(items))),
-            { bg = PAPER, valign = "top" })
+        return k.sheet(SW, M, items)
     end }
     UIManager:show(dlg)
 end

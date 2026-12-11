@@ -37,7 +37,7 @@ end
 ----------------------------------------------------------------- Inicio · Lectura (librería)
 function UI:home_reading(bodyH)
     local CW, items, m = self.CW, {}, self:M()
-    local function add(...) for _, v in ipairs(pack(...)) do items[#items + 1] = v end end
+    local add = Kit.adder(items)
 
     add(vs(22), para(m.greeting, "serif", 32, CW, nil, { bold = true }), vs(10))
     add(self:searchLine(false))
@@ -163,7 +163,7 @@ end
 
 function UI:home_study(bodyH)
     local CW, items, m = self.CW, {}, self:M()
-    local function add(...) for _, v in ipairs(pack(...)) do items[#items + 1] = v end end
+    local add = Kit.adder(items)
 
     add(vs(20), self:searchLine(true))
     local last = self.store:lastRead()

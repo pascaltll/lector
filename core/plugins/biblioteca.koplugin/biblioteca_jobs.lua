@@ -17,7 +17,6 @@ local Jobs = {}
 
 local dir = DataStorage:getDataDir() .. "/cache/biblioteca"
 util.makePath(dir)
-Jobs.dir = dir
 
 local counter = 0
 

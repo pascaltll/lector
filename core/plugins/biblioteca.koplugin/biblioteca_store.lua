@@ -7,6 +7,7 @@ local Device = require("device")
 local LuaSettings = require("luasettings")
 local lfs = require("libs/libkoreader-lfs")
 local util = require("util")
+local Files = require("biblioteca_files")
 
 local Store = {}
 
@@ -174,25 +175,19 @@ local BOOK_EXT = { epub = true, pdf = true, mobi = true, azw3 = true, fb2 = true
 -- La app "Biblioteca" (lanzador) deja aquí el progreso de NeoReader al cerrar un libro:
 -- { ["/storage/emulated/0/…/libro.epub"] = { p = página, n = páginas, t = ms } }
 local neo_cache, neo_mtime = {}, nil
-local function canon(path) return (path:gsub("^/sdcard/", "/storage/emulated/0/")) end
+local canon = Files.canon
 
 function Store:neo()
     local file = DataStorage:getDataDir() .. "/biblioteca_neoreader.json"
     local mtime = lfs.attributes(file, "modification")
     if mtime ~= neo_mtime then
         neo_mtime, neo_cache = mtime, {}
-        local f = mtime and io.open(file, "r")
-        if f then
-            local data = f:read("*a"); f:close()
-            local okj, json = pcall(require, "rapidjson")
-            if not okj then okj, json = pcall(require, "json") end
-            local ok, t = pcall(function() return json.decode(data) end)
-            if okj and ok and type(t) == "table" then
-                local Neo = require("biblioteca_neo")
-                neo_cache = Neo.relocate(t, Neo.moves(), function(x, y) -- queda el más reciente
-                    return (tonumber(y.t) or 0) > (tonumber(x.t) or 0) and y or x
-                end)
-            end
+        local t = mtime and Files.readJson(file)
+        if t then
+            local Neo = require("biblioteca_neo")
+            neo_cache = Neo.relocate(t, Neo.moves(), function(x, y) -- queda el más reciente
+                return (tonumber(y.t) or 0) > (tonumber(x.t) or 0) and y or x
+            end)
         end
     end
     return neo_cache
@@ -317,7 +312,6 @@ end
 -- y prioridad ("primero" o "luego"). Se guarda el libro tal cual vino de la
 -- búsqueda, para poder descargarlo después sin buscarlo otra vez.
 local function qkey(book) return (book.source_id or "x") .. ":" .. tostring(book.id) end
-Store.queueKey = qkey
 
 function Store:queue() return self:get("queue", {}) end
 

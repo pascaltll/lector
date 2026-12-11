@@ -23,7 +23,7 @@ local Jobs = require("biblioteca_jobs")
 local Reading = require("biblioteca_reading")
 local Sources = require("biblioteca_sources")
 local Kit = require("biblioteca_kit")
-local MUTED, px, thin, face, tap, col, row = Kit.MUTED, Kit.px, Kit.thin, Kit.face, Kit.tap, Kit.col, Kit.row
+local MUTED, px, thin, tap, col, row = Kit.MUTED, Kit.px, Kit.thin, Kit.tap, Kit.col, Kit.row
 local vs, gap, rule, box, txt, label, langName = Kit.vs, Kit.gap, Kit.rule, Kit.box, Kit.txt, Kit.label, Kit.langName
 local UI = require("biblioteca_ui")
 local READERS = UI.READERS
@@ -195,9 +195,6 @@ function UI:chooseView(path, for_scans)
     end
     dlg = ButtonDialog:new{
         title = title .. "\n\n" .. table.concat(lines, "\n") .. foot,
-        title_align = "left",
-        title_face = face("sans", 15),
-        info_face = face("sans", 15),
         buttons = buttons,
     }
     UIManager:show(dlg)

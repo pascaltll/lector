@@ -204,8 +204,7 @@ function Sheet:build(k, SW, SH)
     end
     add(k.vs(22))
     items.align = "left"
-    return k.box(SW, k.measure(items) + k.thin(3), k.col(k.rule(SW, k.thin(3)),
-        k.row(k.gap(M), k.VG(items))), { bg = PAPER, valign = "top" })
+    return k.sheet(SW, M, items)
 end
 
 function Sheet:buildGrid(k, SW, SH, items, lines, closer, CW, M)
@@ -234,8 +233,7 @@ function Sheet:buildGrid(k, SW, SH, items, lines, closer, CW, M)
     end
     items[#items + 1] = k.vs(22)
     items.align = "left"
-    return k.box(SW, k.measure(items) + k.thin(3), k.col(k.rule(SW, k.thin(3)),
-        k.row(k.gap(M), k.VG(items))), { bg = PAPER, valign = "top" })
+    return k.sheet(SW, M, items)
 end
 
 -- Lo que el código de KOReader espera poder llamar en un ButtonDialog.
@@ -254,7 +252,7 @@ local function card(k, SW, inner_items)
     local w = SW - 2 * k.px(36)
     inner_items.align = "left"
     local body = k.VG(inner_items)
-    return k.box(w, body:getSize().h + 2 * (pad + b), body, { border = b, pad = pad, bg = PAPER, valign = "top" }), w - 2 * (pad + b)
+    return k.box(w, body:getSize().h + 2 * (pad + b), body, { border = b, pad = pad, bg = PAPER, valign = "top" })
 end
 
 local Alert = Base:extend{}
@@ -278,7 +276,7 @@ function Alert:build(k, SW, SH)
         local btn = k.button("Entendido", function() self:dismiss() end, { primary = true })
         items[#items + 1] = k.row(k.gap(IW - btn:getSize().w), btn)
     end
-    return (card(k, SW, items))
+    return card(k, SW, items)
 end
 
 local Confirm = Base:extend{}
@@ -294,7 +292,7 @@ function Confirm:build(k, SW, SH)
         if self.ok_callback then self.ok_callback() end
     end, { primary = true })
     items[#items + 1] = k.row(k.gap(IW - cancel:getSize().w - ok:getSize().w - k.px(12)), cancel, k.hs(12), ok)
-    return (card(k, SW, items))
+    return card(k, SW, items)
 end
 
 ----------------------------------------------------------------- Toast

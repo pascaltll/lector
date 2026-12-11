@@ -118,6 +118,10 @@ local function pack(...)
     end
     return t
 end
+--- Devuelve add(...): agrega piezas a la lista `items` (los nil se saltan).
+local function adder(items)
+    return function(...) for _, v in ipairs(pack(...)) do items[#items + 1] = v end end
+end
 local function col(...) local t = pack(...); t.align = "left"; return VerticalGroup:new(t) end
 local function row(...) local t = pack(...); t.align = "center"; return HorizontalGroup:new(t) end
 local function rowTop(...) local t = pack(...); t.align = "top"; return HorizontalGroup:new(t) end
@@ -223,13 +227,19 @@ local function measure(items)
     return h
 end
 
+--- La hoja que sube desde abajo: raya arriba y contenido con margen `M`.
+local function sheet(SW, M, items, h)
+    return box(SW, (h or measure(items)) + thin(3), col(rule(SW, thin(3)), row(gap(M), VerticalGroup:new(items))),
+        { bg = PAPER, valign = "top" })
+end
+
 -- Piezas para biblioteca_dialogs (el tema se lee al construir cada diálogo).
 Dialogs.kit = {
     px = px, thin = thin, txt = txt, para = para, box = box, tap = tap, row = row, col = col,
     VG = function(t) return VerticalGroup:new(t) end, rule = rule, gap = gap, vs = vs, hs = hs,
     button = button, measure = measure, MUTED = MUTED, SOFT = SOFT, WHITE = WHITE, BLACK = BLACK,
     bar = bar, label = label, flow = flow, Fixed = Fixed,
-    face = face,
+    face = face, adder = adder, sheet = sheet,
     theme = function() return PAPER, ACCENT end,
 }
 
@@ -341,13 +351,12 @@ local function plural(n, one, many) return n .. " " .. (n == 1 and one or many) 
 
 local Kit = {
     PAPER = PAPER, ACCENT = ACCENT,
-    BLACK = BLACK, WHITE = WHITE, MUTED = MUTED, SOFT = SOFT, TRACK = TRACK, hex = hex, px = px,
-    thin = thin, FONT_FILES = FONT_FILES, face = face, Fixed = Fixed, Tap = Tap,
-    tap_counter = tap_counter, tap = tap, pack = pack, col = col, row = row, rowTop = rowTop,
+    BLACK = BLACK, WHITE = WHITE, MUTED = MUTED, SOFT = SOFT, hex = hex, px = px,
+    thin = thin, face = face, Fixed = Fixed, tap = tap, pack = pack, adder = adder, col = col, row = row, rowTop = rowTop,
     vs = vs, hs = hs, gap = gap, vgap = vgap, rule = rule, box = box, txt = txt, para = para,
     label = label, pill = pill, button = button, bar = bar, flow = flow, measure = measure, mb = mb,
-    percent = percent, ACCENT_UP = ACCENT_UP, upper = upper, langName = langName,
-    shortAuthor = shortAuthor, PLAIN = PLAIN, norm = norm, surname = surname, sameBook = sameBook,
+    percent = percent, upper = upper, langName = langName,
+    shortAuthor = shortAuthor, norm = norm, surname = surname, sameBook = sameBook,
     sourceName = sourceName, LANG_ES = LANG_ES, EXT = EXT, DISCOVER = DISCOVER, MODES = MODES,
     PALETTE = PALETTE, hash = hash, plural = plural,
 }

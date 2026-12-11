@@ -57,7 +57,6 @@ local function callStatic(method)
 end
 
 --- ¿Se puede limpiar la pantalla con el sistema de Boox?
-function Boox.available() return not broken end
 
 --- Limpia la pantalla entera (refresco completo de Boox). Devuelve true si se pudo.
 function Boox.clean()

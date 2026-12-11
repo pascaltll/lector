@@ -236,7 +236,6 @@ function UI:openBook(path, page, reader)
     end
     -- La ventana se queda debajo hasta que el libro está abierto (main.lua la cierra
     -- en onReaderReady): así no asoma el explorador de KOReader mientras carga.
-    self.st.close_ui_on_open = true
     self.plugin:openFile(path, page)
 end
 
@@ -256,8 +255,7 @@ function UI:header()
     local st = txt(self:M().switch, "sansb", 12, { color = WHITE })
     local switch = tap(box(st:getSize().w + px(24), px(32), st, { border = thin(1.5), border_color = WHITE, align = "center", radius = px(16) }),
         function() self:switchMode() end)
-    local okc, bg = pcall(Blitbuffer.colorFromString, self:M().header)
-    if not okc or not bg then bg = BLACK end
+    local bg = hex(self:M().header)
     return box(W, h, row(gap(m), left, gap(W - 2 * m - left:getSize().w - switch:getSize().w - px(12) - right:getSize().w),
         switch, hs(12), right), { bg = bg })
 end
@@ -313,8 +311,7 @@ function UI:cover(book, w, h)
         self.want_covers[#self.want_covers + 1] = book
     end
     -- Portada tipográfica: color según el título, texto en blanco.
-    local okc, bg = pcall(Blitbuffer.colorFromString, PALETTE[hash(book.title or "?") % #PALETTE + 1])
-    if not okc or not bg then bg = BLACK end
+    local bg = hex(PALETTE[hash(book.title or "?") % #PALETTE + 1])
     local pad = math.max(3, math.floor(w * 0.09))
     local inner = w - 2 * pad - 2
     local _, _, K = Kit.screen()

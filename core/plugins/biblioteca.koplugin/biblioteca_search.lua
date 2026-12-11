@@ -111,7 +111,7 @@ end
 
 function UI:page_results(bodyH)
     local CW, st, items = self.CW, self.st, {}
-    local function add(...) for _, v in ipairs(pack(...)) do items[#items + 1] = v end end
+    local add = Kit.adder(items)
 
     add(vs(16), self:searchField(st.query), vs(14))
     if st.searching then

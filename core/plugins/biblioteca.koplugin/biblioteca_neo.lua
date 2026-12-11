@@ -6,9 +6,9 @@ En un PDF se añaden al documento (con `neo_id`) y de ahí viajan a la laptop co
 los demás. En un EPUB no hay forma de situarlos: se envía su texto a la laptop.
 Es en un solo sentido: en NeoReader no se escribe nada.
 --]]
+local Files = require("biblioteca_files")
 local Neo = {}
-
-local function full(path) return (path:gsub("^/sdcard/", "/storage/emulated/0/")) end
+local full, readJson = Files.canon, Files.readJson
 
 -- El mismo subrayado puede estar dos veces en NeoReader (un libro que se movió).
 local function signature(page, text) return "=" .. tostring(page) .. "|" .. (text or "") end
@@ -92,14 +92,6 @@ local function dataFile(name)
     return require("datastorage"):getDataDir() .. "/" .. name
 end
 
-local function readJson(path)
-    local f = io.open(path, "r")
-    if not f then return nil end
-    local ok, data = pcall(require("rapidjson").decode, f:read("*a"))
-    f:close()
-    return ok and type(data) == "table" and data or nil
-end
-
 --- Pasa lo apuntado bajo la ruta vieja de un archivo a la nueva. `moves` = { vieja = nueva }.
 -- `join(a, b)` decide qué queda si había algo en las dos.
 function Neo.relocate(data, moves, join)
@@ -142,13 +134,7 @@ end
 
 local function stateFile() return require("datastorage"):getSettingsDir() .. "/biblioteca_neo.json" end
 
-local function saveStates(states)
-    local out = io.open(stateFile(), "w")
-    if out then
-        out:write(require("rapidjson").encode(states))
-        out:close()
-    end
-end
+local function saveStates(states) Files.writeJson(stateFile(), states) end
 
 --- Actualiza los PDF de la lista (sin abrirlos). Devuelve cuántos subrayados cambiaron.
 function Neo.run(local_books)

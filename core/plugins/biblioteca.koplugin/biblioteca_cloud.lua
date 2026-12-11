@@ -154,6 +154,33 @@ local function replaceChanged(conf, root, catalog, versions, section, local_book
     return count
 end
 
+--- Un JSON de la carpeta Biblioteca del servidor (tabla vacía si no está).
+local function readJson(conf, name)
+    local code, _, body = dav(conf, "GET", joinUrl(conf.url, "Biblioteca") .. "/" .. name)
+    if ok(code) then
+        local okj, data = pcall(rapidjson.decode, body)
+        if okj and type(data) == "table" then return data end
+    end
+    return {}
+end
+
+--- Igual, pero si la última dirección conocida no contesta, la busca en la red.
+local function readOrLocate(conf, name)
+    local answered, data = pcall(readJson, conf, name)
+    if answered then return data end
+    locate(conf)
+    return readJson(conf, name)
+end
+
+local function saveCatalog(conf, catalog)
+    local json = rapidjson.encode(catalog, { pretty = true, sort_keys = true })
+    local code = dav(conf, "PUT", joinUrl(conf.url, "Biblioteca") .. "/biblioteca.json", {
+        headers = { ["Content-Type"] = "application/json", ["Content-Length"] = #json },
+        source = ltn12.source.string(json),
+    })
+    if not ok(code) then error("no se pudo guardar el catálogo (" .. code .. ")", 0) end
+end
+
 --- Comprueba la conexión (y crea las carpetas). Devuelve cuántos libros hay en la nube.
 function Cloud.test(conf)
     locate(conf)
@@ -243,17 +270,10 @@ function Cloud.sync(conf, dir, local_books, device, section, queue)
 
     -- página donde te quedaste y subrayados (solo con la laptop)
     if conf.lector_id then
-        local function fromLaptop(name)
-            local lcode, _, lbody = dav(conf, "GET", root .. "/" .. name)
-            if ok(lcode) then
-                local okj, data = pcall(rapidjson.decode, lbody)
-                if okj and type(data) == "table" then return data end
-            end
-            return {}
-        end
+        local function fromLaptop(name) return readJson(conf, name) end
         result.updated = replaceChanged(conf, root, catalog, fromLaptop("versiones.json"), section, local_books, result.down)
         result.positions = Position.run(catalog, fromLaptop("laptop.json"), section, local_books)
-        result.neo = Neo.run(local_books) -- antes: así se envían con los demás
+        Neo.run(local_books) -- antes: así se envían con los demás
         result.marks = Marks.run(catalog, fromLaptop("marcas.json"), fromLaptop("borrados.json"), section, local_books)
         result.annotations = Annotations.run(catalog, section, local_books)
         if section == "estudio" and queue then
@@ -268,12 +288,7 @@ function Cloud.sync(conf, dir, local_books, device, section, queue)
 
     catalog.updated = os.time()
     catalog.updated_by = device
-    local json = rapidjson.encode(catalog, { pretty = true, sort_keys = true })
-    code = dav(conf, "PUT", root .. "/biblioteca.json", {
-        headers = { ["Content-Type"] = "application/json", ["Content-Length"] = #json },
-        source = ltn12.source.string(json),
-    })
-    if not ok(code) then error("no se pudo guardar el catálogo (" .. code .. ")", 0) end
+    saveCatalog(conf, catalog)
 
     local total = 0
     for _ in pairs(remote) do total = total + 1 end
@@ -282,23 +297,10 @@ function Cloud.sync(conf, dir, local_books, device, section, queue)
 end
 
 ---------------------------------------------------- un solo documento (mientras se lee)
-local function readJson(conf, name)
-    local code, _, body = dav(conf, "GET", joinUrl(conf.url, "Biblioteca") .. "/" .. name)
-    if ok(code) then
-        local okj, data = pcall(rapidjson.decode, body)
-        if okj and type(data) == "table" then return data end
-    end
-    return {}
-end
-
 --- Los subrayados y borrados de la laptop. Usa la última dirección conocida y, si
 -- no contesta, la busca en la red.
 function Cloud.fetchMarks(conf)
-    local okm, marks = pcall(readJson, conf, "marcas.json")
-    if not okm then
-        locate(conf)
-        marks = readJson(conf, "marcas.json")
-    end
+    local marks = readOrLocate(conf, "marcas.json")
     return { url = conf.url, marks = marks, erased = readJson(conf, "borrados.json"),
         books = readJson(conf, "marcas-libros.json") }
 end
@@ -314,22 +316,13 @@ function Cloud.pushMarks(conf, key, annotations, deleted, field)
     -- en los libros, la lista vacía también se guarda: dice que ya no hay ninguno
     catalog[field][key] = (#annotations > 0 or field == "epub_marks") and annotations or nil
     catalog.deleted[key] = (#deleted.ids + #deleted.boox > 0) and deleted or nil
-    local json = rapidjson.encode(catalog, { pretty = true, sort_keys = true })
-    local code = dav(conf, "PUT", joinUrl(conf.url, "Biblioteca") .. "/biblioteca.json", {
-        headers = { ["Content-Type"] = "application/json", ["Content-Length"] = #json },
-        source = ltn12.source.string(json),
-    })
-    if not ok(code) then error("no se pudo guardar el catálogo (" .. code .. ")", 0) end
+    saveCatalog(conf, catalog)
     return { sent = true }
 end
 
 --- Solo la lista «Por leer»: recoge los cambios de la laptop y publica la de aquí.
 function Cloud.syncQueue(conf, queue)
-    local okr, wanted = pcall(readJson, conf, "porleer.json")
-    if not okr then
-        locate(conf)
-        wanted = readJson(conf, "porleer.json")
-    end
+    local wanted = readOrLocate(conf, "porleer.json")
     local ops = type(wanted.ops) == "table" and wanted.ops or {}
     local catalog = readJson(conf, "biblioteca.json")
     if not catalog.version then error("no se pudo leer el catálogo", 0) end
@@ -340,12 +333,7 @@ function Cloud.syncQueue(conf, queue)
     end
     if text(published, done) ~= text(catalog.queue or {}, catalog.queue_applied or {}) then
         catalog.queue, catalog.queue_applied = published, done
-        local json = rapidjson.encode(catalog, { pretty = true, sort_keys = true })
-        local code = dav(conf, "PUT", joinUrl(conf.url, "Biblioteca") .. "/biblioteca.json", {
-            headers = { ["Content-Type"] = "application/json", ["Content-Length"] = #json },
-            source = ltn12.source.string(json),
-        })
-        if not ok(code) then error("no se pudo guardar el catálogo (" .. code .. ")", 0) end
+        saveCatalog(conf, catalog)
     end
     return { url = conf.url, ops = ops }
 end

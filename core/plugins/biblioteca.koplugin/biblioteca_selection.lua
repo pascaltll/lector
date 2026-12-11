@@ -158,8 +158,7 @@ local function menu(hl, index)
                 return k.box(W, h + 2 * k.thin(2), k.row(k.gap(M - k.thin(2)), k.VG(items)),
                     { bg = PAPER, border = k.thin(2), valign = "top" })
             end
-            return k.box(SW, h + k.thin(3), k.col(k.rule(SW, k.thin(3)), k.row(k.gap(M), k.VG(items))),
-                { bg = PAPER, valign = "top" })
+            return k.sheet(SW, M, items, h)
         end,
     }
     hl.highlight_dialog = dlg
@@ -334,8 +333,7 @@ local function dictionary(rd, word, results, close_callback)
             strip(actions)
             add(k.vs(18))
             items.align = "left"
-            return k.box(SW, k.measure(items) + k.thin(3), k.col(k.rule(SW, k.thin(3)), k.row(k.gap(M), k.VG(items))),
-                { bg = PAPER, valign = "top" })
+            return k.sheet(SW, M, items)
         end,
     }
     dlg.onPageButton = function(_, d) -- botones laterales: seguir leyendo la definición

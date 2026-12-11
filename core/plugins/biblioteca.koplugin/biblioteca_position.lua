@@ -4,6 +4,7 @@ Sincroniza la página donde te quedaste en cada PDF con la laptop.
 La laptop publica sus páginas en «Biblioteca/laptop.json»; la Boox publica las
 suyas en biblioteca.json (clave `positions`). Gana el último sitio donde se leyó.
 --]]
+local Files = require("biblioteca_files")
 local Position = {}
 
 --- Decide qué hacer con un documento.
@@ -27,16 +28,9 @@ end
 function Position.run(catalog, laptop, section, local_books)
     local DocSettings = require("docsettings")
     local DataStorage = require("datastorage")
-    local rapidjson = require("rapidjson")
     local lfs = require("libs/libkoreader-lfs")
     local state_file = DataStorage:getSettingsDir() .. "/biblioteca_posiciones.json"
-    local states = {}
-    local f = io.open(state_file, "r")
-    if f then
-        local ok, data = pcall(rapidjson.decode, f:read("*a"))
-        if ok and type(data) == "table" then states = data end
-        f:close()
-    end
+    local states = Files.readJson(state_file) or {}
     if type(catalog.positions) ~= "table" then catalog.positions = {} end
 
     local result = { received = 0, sent = 0 }
@@ -72,11 +66,7 @@ function Position.run(catalog, laptop, section, local_books)
         end
     end
 
-    local out = io.open(state_file, "w")
-    if out then
-        out:write(rapidjson.encode(states))
-        out:close()
-    end
+    Files.writeJson(state_file, states)
     return result
 end
 

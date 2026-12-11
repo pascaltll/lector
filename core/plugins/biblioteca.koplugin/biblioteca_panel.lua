@@ -5,7 +5,6 @@ Sustituye al menú inferior de KOReader (tocar abajo en la página): muestra el 
 el capítulo y el progreso, y accesos grandes a lo más usado. Los ajustes completos
 de KOReader siguen a un toque ("Texto y página").
 --]]
-local Event = require("ui/event")
 local UIManager = require("ui/uimanager")
 local Dialogs = require("biblioteca_dialogs")
 local Reading = require("biblioteca_reading")
@@ -32,7 +31,7 @@ function Panel.show(ui, actions)
     local cur, total, chapter = pageInfo(ui)
     local paged = ui.paging ~= nil
     local view = paged and Reading.current(ui.document.file)
-    local mode = view and (Reading.byId[view] or (view == "diapositivas" and Reading.SLIDES))
+    local mode = Reading.mode(view or nil)
 
     local dlg
     local function run(fn) return function() UIManager:close(dlg); UIManager:nextTick(fn) end end
@@ -55,7 +54,7 @@ function Panel.show(ui, actions)
         local M = k.px(28)
         local CW = SW - 2 * M
         local items = { k.vs(20) }
-        local function add(...) for _, w in ipairs({ ... }) do if w then items[#items + 1] = w end end end
+        local add = k.adder(items)
         add(k.para(title, "serif", 21, CW, k.px(58), { bold = true, bg = PAPER }))
         if author ~= "" then add(k.vs(2), k.txt(author, "sans", 13, { color = k.MUTED, max_width = CW })) end
         add(k.vs(14))
@@ -73,8 +72,7 @@ function Panel.show(ui, actions)
         if #extra > 0 then add(k.vs(6), k.txt(table.concat(extra, "  ·  "), "sans", 12, { color = k.MUTED, max_width = CW })) end
         add(k.vs(18))
         -- cuadrícula de accesos (4 por fila)
-        local list = {}
-        for _, t in ipairs(tiles) do if t then list[#list + 1] = t end end
+        local list = tiles
         local per, g = 4, k.px(10)
         local tw = math.floor((CW - (per - 1) * g) / per)
         local th = k.px(86)
@@ -93,8 +91,7 @@ function Panel.show(ui, actions)
         end
         add(k.vs(14))
         items.align = "left"
-        return k.box(SW, k.measure(items) + k.thin(3), k.col(k.rule(SW, k.thin(3)), k.row(k.gap(M), k.VG(items))),
-            { bg = PAPER, valign = "top" })
+        return k.sheet(SW, M, items)
     end }
     local base_close = dlg.onCloseWidget
     dlg.onCloseWidget = function(w)

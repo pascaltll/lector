@@ -34,7 +34,12 @@ function UI:sortKey() return self.store:isStudy() and "lib_sort_study" or "lib_s
 
 function UI:sortList(list)
     local how = self.store:get(self:sortKey(), "recientes")
-    local function key(s) return norm(s or "") end
+    local keys = {} -- normalizar cuesta: una vez por texto, no en cada comparación
+    local function key(s)
+        s = s or ""
+        keys[s] = keys[s] or norm(s)
+        return keys[s]
+    end
     local cmp
     if how == "titulo" then
         cmp = function(a, b) return key(a.title) < key(b.title) end
@@ -79,7 +84,7 @@ end
 
 function UI:page_library(bodyH)
     local CW, items = self.CW, {}
-    local function add(...) for _, v in ipairs(pack(...)) do items[#items + 1] = v end end
+    local add = Kit.adder(items)
     local title = txt(self:M().lib_title, "serif", 34, { bold = true })
     local conf = self.store:get("cloud")
     if conf then
@@ -103,7 +108,7 @@ function UI:page_library(bodyH)
 
     local lib = self:lib()
     local study = self.store:isStudy()
-    local sort_pill = pill("Orden: " .. SORT_NAME[self.store:get(self:sortKey(), "recientes")] .. " ▾",
+    local sort_pill = pill("Orden: " .. self:sortName() .. " ▾",
         false, function() self:chooseSort() end)
     if study then
         add(self:subjectPills(false), vs(8), sort_pill, vs(12)) -- filtro por materia
@@ -171,8 +176,7 @@ function UI:libRow(it, w, h, hide_subject)
     if it.category then meta[#meta + 1] = it.category end
     meta[#meta + 1] = it.format
     if Reading.isPaged(it.path) and (self.store:isStudy() or Reading.wasOpened(it.path)) then
-        local v = Reading.current(it.path)
-        local mode = Reading.byId[v or ""] or (v == "diapositivas" and Reading.SLIDES)
+        local mode = Reading.mode(Reading.current(it.path))
         if mode then status = row(status, hs(8), txt("· " .. mode.name, "sans", 11, { color = MUTED })) end
     end
     local info = col(
@@ -205,7 +209,7 @@ function UI:libActions(it)
         end } }
     end
     if Reading.isPaged(it.path) and (self.store:isStudy() or Reading.isScanned(it.path, self.store:records()[it.path])) then
-        local cur = Reading.byId[Reading.current(it.path) or ""] or (Reading.current(it.path) == "diapositivas" and Reading.SLIDES)
+        local cur = Reading.mode(Reading.current(it.path))
         buttons[#buttons + 1] = { { text = "Modo de lectura…" .. (cur and ("  (" .. cur.name .. ")") or ""), callback = function()
             UIManager:close(dlg)
             self:chooseView(it.path)

@@ -95,7 +95,7 @@ end
 
 function UI:page_detail(bodyH)
     local CW, items = self.CW, {}
-    local function add(...) for _, v in ipairs(pack(...)) do items[#items + 1] = v end end
+    local add = Kit.adder(items)
     local d = self.detail
     local b = d.book
 

@@ -2,6 +2,7 @@
 Publica en biblioteca.json (clave `annotations`) los subrayados y notas de cada
 PDF, para que la laptop los ponga en su copia. Solo lee: no cambia nada aquí.
 --]]
+local Files = require("biblioteca_files")
 local Neo = require("biblioteca_neo")
 local Annotations = {}
 
@@ -62,7 +63,7 @@ function Annotations.run(catalog, section, local_books)
             catalog.annotations[section .. "/" .. b.name] = #list > 0 and list or nil
             total = total + #list
         elseif REFLOW[b.name:lower():match("%.(%w+)$") or ""]
-            and (sidecar or neo[(b.path:gsub("^/sdcard/", "/storage/emulated/0/"))]) then
+            and (sidecar or neo[Files.canon(b.path)]) then
             -- vacía también se envía: así la laptop sabe que se borraron
             local own = sidecar and DocSettings:open(b.path):readSetting("annotations") or nil
             catalog.epub_marks[section .. "/" .. b.name] = Annotations.bookMarks(b.path, own, neo)

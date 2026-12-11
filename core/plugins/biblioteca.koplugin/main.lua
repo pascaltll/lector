@@ -153,7 +153,6 @@ function Biblioteca:init()
     local request = launcherRequest()
     if request then state.explorer = nil end
     if state.explorer then return end
-    state.return_after_read = nil
     -- El explorador es nuevo y está encima: una ventana de Biblioteca que quedara de antes
     -- está debajo. Se cierra y se abre otra encima (en la misma pantalla).
     if state.widget then
@@ -239,7 +238,6 @@ function Biblioteca:onReaderReady()
     self.live = Live.new(self.ui, store)
     if state.opening_msg then UIManager:close(state.opening_msg); state.opening_msg = nil end
     -- Con un libro abierto (desde Biblioteca o desde fuera) la ventana sobra debajo.
-    state.close_ui_on_open = nil
     if state.widget then UIManager:close(state.widget); state.widget = nil end
     pcall(self.applyRefreshProfile, self)
     self:refreshSleepScreen(3)
@@ -330,7 +328,6 @@ function Biblioteca:showPanel()
     UI.prepare(self:spaceOf(self.ui.document.file))
     return require("biblioteca_panel").show(self.ui, {
         library = function()
-            state.return_after_read = true
             self.ui:onHome()
         end,
         chooseMode = function() self:chooseModeHere() end,
@@ -416,7 +413,6 @@ end
 
 function Biblioteca:openFile(path, page)
     Auto.cancel(state)
-    state.return_after_read = true -- al cerrar el libro, volver a Biblioteca
     state.goto_page = page and { path = path, page = page } or nil -- desde Notas: ir al subrayado
     -- La primera vez que se abre un PDF/DjVu: los escaneados (en los dos espacios) con su
     -- modo de limpieza; los papers de Estudio con el modo de lectura elegido.

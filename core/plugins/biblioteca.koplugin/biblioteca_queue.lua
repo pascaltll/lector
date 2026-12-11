@@ -73,11 +73,18 @@ function Queue.snapshot(store)
 end
 
 --- Guarda en la Boox los cambios que llegaron. Devuelve cuántos fueron.
+local function sameKeys(a, b)
+    for k in pairs(a) do if b[k] == nil then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
+end
+
 function Queue.receive(store, ops)
     local now = Queue.snapshot(store)
     local list, done, changed = Queue.apply(now.list, ops, now.applied)
     if changed > 0 then store:set("queue", list) end
-    store:set("queue_applied", done)
+    -- guardar escribe todo el archivo de ajustes: solo si hay algo nuevo (se llama cada 20 s)
+    if not sameKeys(done, now.applied or {}) then store:set("queue_applied", done) end
     return changed
 end
 

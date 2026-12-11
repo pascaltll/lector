@@ -2,6 +2,7 @@
 Pone en la Boox los subrayados hechos en la laptop («Biblioteca/marcas.json»).
 Cada uno lleva `lector_id`, así no se vuelve a enviar a la laptop.
 --]]
+local Files = require("biblioteca_files")
 local Marks = {}
 
 local function find(annotations, id)
@@ -163,21 +164,9 @@ local function stateFile()
     return require("datastorage"):getSettingsDir() .. "/biblioteca_marcas.json"
 end
 
-function Marks.loadStates()
-    local f = io.open(stateFile(), "r")
-    if not f then return {} end
-    local ok, data = pcall(require("rapidjson").decode, f:read("*a"))
-    f:close()
-    return ok and type(data) == "table" and data or {}
-end
+function Marks.loadStates() return Files.readJson(stateFile()) or {} end
 
-function Marks.saveStates(states)
-    local out = io.open(stateFile(), "w")
-    if out then
-        out:write(require("rapidjson").encode(states))
-        out:close()
-    end
-end
+function Marks.saveStates(states) Files.writeJson(stateFile(), states) end
 
 --- `marks` y `erased` vienen de la laptop, por documento. Lo borrado aquí se anota en
 -- `catalog.deleted`. Devuelve cuántos subrayados cambiaron en la Boox.

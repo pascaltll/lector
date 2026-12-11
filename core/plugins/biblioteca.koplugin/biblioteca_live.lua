@@ -17,6 +17,7 @@ local Cloud = require("biblioteca_cloud")
 local Jobs = require("biblioteca_jobs")
 local Marks = require("biblioteca_marks")
 
+local Files = require("biblioteca_files")
 local Live = {}
 Live.__index = Live
 
@@ -27,8 +28,7 @@ local BOOKS = { epub = true, fb2 = true, txt = true, mobi = true, azw3 = true }
 
 --- El nombre del documento en la biblioteca compartida, o nil si no está en ella.
 local function keyOf(store, path)
-    -- /sdcard y /storage/emulated/0 son la misma carpeta
-    local function full(p) return (p:gsub("^/sdcard/", "/storage/emulated/0/")) end
+    local full = Files.canon
     path = full(path)
     local function inside(dir)
         dir = full(dir)

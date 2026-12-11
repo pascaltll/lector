@@ -26,28 +26,26 @@ local DocSettings = require("docsettings")
 local Reading = {}
 
 Reading.PRESETS = {
-    { id = "ancho", name = "Ajustar al ancho", short = "sin márgenes, ocupa todo el ancho",
-      desc = "Recorta los márgenes blancos y ocupa todo el ancho. Bueno para casi todo." },
-    { id = "columnas", name = "Columna a columna", short = "papers a dos columnas, una tras otra",
-      desc = "Para papers a dos columnas: bajas por la columna izquierda y luego por la derecha." },
-    { id = "reflujo", name = "Texto adaptado", short = "rehace el texto con letra más grande (las fórmulas pueden descolocarse)",
-      desc = "Rehace el texto al tamaño de la pantalla (letra más grande). Fórmulas y figuras pueden descolocarse." },
-    { id = "original", name = "Página original", short = "la página entera, sin cambios",
-      desc = "Sin cambios: la página entera, tal cual." },
+    { id = "ancho", name = "Ajustar al ancho", short = "sin márgenes, ocupa todo el ancho" },
+    { id = "columnas", name = "Columna a columna", short = "papers a dos columnas, una tras otra" },
+    { id = "reflujo", name = "Texto adaptado", short = "rehace el texto con letra más grande (las fórmulas pueden descolocarse)" },
+    { id = "original", name = "Página original", short = "la página entera, sin cambios" },
 }
 -- Modos para libros escaneados (fotos de páginas).
 Reading.SCAN_PRESETS = {
-    { id = "escaneado", name = "Escaneado: página limpia", short = "fondo blanco, más contraste, sin márgenes",
-      desc = "La página original, limpia: fondo blanco, texto más negro y sin márgenes. Rápido." },
-    { id = "escaneado_texto", name = "Escaneado: letra grande", short = "recoloca las líneas de la foto con letra más grande",
-      desc = "Recorta las líneas de la imagen y las recoloca a tu pantalla con letra grande. Va algo más lento." },
-    { id = "escaneado_viejo", name = "Escaneado: libro viejo o torcido", short = "endereza páginas torcidas y quita manchas",
-      desc = "Endereza las páginas torcidas y quita fondos amarillentos y manchas. El más lento." },
+    { id = "escaneado", name = "Escaneado: página limpia", short = "fondo blanco, más contraste, sin márgenes" },
+    { id = "escaneado_texto", name = "Escaneado: letra grande", short = "recoloca las líneas de la foto con letra más grande" },
+    { id = "escaneado_viejo", name = "Escaneado: libro viejo o torcido", short = "endereza páginas torcidas y quita manchas" },
 }
 Reading.byId = {}
 for _, p in ipairs(Reading.PRESETS) do Reading.byId[p.id] = p end
 for _, p in ipairs(Reading.SCAN_PRESETS) do Reading.byId[p.id] = p end
-Reading.SLIDES = { id = "diapositivas", name = "Diapositivas", desc = "Página horizontal: se muestra entera." }
+Reading.SLIDES = { id = "diapositivas", name = "Diapositivas" }
+
+--- El modo con ese id (también el de diapositivas), o nil.
+function Reading.mode(id)
+    return Reading.byId[id or ""] or (id == "diapositivas" and Reading.SLIDES) or nil
+end
 
 -- Formatos de página fija (los EPUB se maquetan solos y no necesitan esto).
 local PAGED = { pdf = true, djvu = true, xps = true, cbz = true }
@@ -130,7 +128,7 @@ end
 
 --- Modo aplicado a un documento (o nil).
 function Reading.current(path)
-    if not Reading.wasOpened(path) then return nil end
+    if not DocSettings:hasSidecarFile(path) then return nil end
     return DocSettings:open(path):readSetting("biblioteca_view")
 end
 

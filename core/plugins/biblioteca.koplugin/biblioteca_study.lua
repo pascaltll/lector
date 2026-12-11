@@ -5,7 +5,7 @@ Añade sus métodos a la ventana de Biblioteca (biblioteca_ui).
 --]]
 local lfs = require("libs/libkoreader-lfs")
 local Dialogs = require("biblioteca_dialogs")
-local ButtonDialog, ConfirmBox = Dialogs.Sheet, Dialogs.Confirm -- con nuestro estilo
+local ButtonDialog = Dialogs.Sheet -- con nuestro estilo
 local Geom = require("ui/geometry")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local InfoMessage = Dialogs.Alert
@@ -64,7 +64,7 @@ end
 ----------------------------------------------------------------- Estudio: una materia
 function UI:page_subject(bodyH)
     local CW, items = self.CW, {}
-    local function add(...) for _, v in ipairs(pack(...)) do items[#items + 1] = v end end
+    local add = Kit.adder(items)
     local name = self.subject_view or self.store:subject()
 
     local back = txt("‹ Materias", "sansb", 14, { color = Kit.ACCENT })
@@ -112,7 +112,7 @@ end
 ----------------------------------------------------------------- Estudio: Por leer
 function UI:page_queue(bodyH)
     local CW, items = self.CW, {}
-    local function add(...) for _, v in ipairs(pack(...)) do items[#items + 1] = v end end
+    local add = Kit.adder(items)
     add(vs(22), txt("Por leer", "serif", 32, { bold = true }), vs(6),
         para("Guarda papers desde la búsqueda con «+ Por leer» (o manteniendo pulsado un resultado), aunque no los descargues todavía.",
             "sans", 13, CW, nil, { color = MUTED }), vs(12))
@@ -264,7 +264,7 @@ end
 
 function UI:page_notes(bodyH)
     local CW, items = self.CW, {}
-    local function add(...) for _, v in ipairs(pack(...)) do items[#items + 1] = v end end
+    local add = Kit.adder(items)
     local f = self.notes_filter
     local notes = self:notesFor(f)
     local exp = button("Exportar a Markdown", function() self:exportNotes(f, notes) end, { primary = true })
