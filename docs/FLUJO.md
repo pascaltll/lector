@@ -1,7 +1,7 @@
 # Cómo trabajamos
 
-**Lector** es nuestra app para la Boox: KOReader con nuestro plugin, nombre, logo,
-firma y actualizaciones propias.
+**Lector** es nuestra app para la Boox. Nació de KOReader v2026.07.2 y desde ahí es
+código propio: se edita directamente.
 
 ## Ramas
 
@@ -17,7 +17,7 @@ subrayados (la carpeta `koreader/` de la Boox).
 
 ```bash
 git checkout dev
-# … editar koreader-plugin/biblioteca.koplugin/ …
+# … editar core/ …
 ./koplugin.sh                 # probarlo en segundos (solo el plugin)
 git commit -am "qué cambió"
 # para probar la app entera:
@@ -56,16 +56,22 @@ congelación. Por ADB: `adb shell pm enable dev.boox.lector`.
 
 `prod` solo se compila desde `main` y con todo guardado en git.
 
-## Qué cambiamos de KOReader
+## Dónde está cada cosa
 
-Todo está en `app/aplicar.py`: identidad, logo, plugin incluido y sin las
-actualizaciones oficiales. KOReader se descarga aparte (`../koreader-boox`) en la
-versión anotada en `app/UPSTREAM`.
+| Carpeta                              | Qué es                                         |
+|--------------------------------------|------------------------------------------------|
+| `core/frontend/`                     | Interfaz y menús del lector (Lua)              |
+| `core/plugins/biblioteca.koplugin/`  | Biblioteca, estudio, sincronización            |
+| `core/platform/android/`             | Parte Android: arranque, permisos (Kotlin)     |
+| `core/base/`                         | Motor de PDF y EPUB (C/C++)                    |
+| `core/l10n/`                         | Traducciones                                   |
+| `app/`                               | Compilar, firmar, instalar y publicar          |
+| `lanzador/`                          | La app «Biblioteca» que abre Lector            |
 
-### Pasar a una versión nueva de KOReader
+`./koplugin.sh` solo copia el plugin. Un cambio en otra parte de `core/` necesita
+`app/compilar.sh dev && app/instalar.sh dev`.
 
-En `dev`: actualizar `../koreader-boox` y sus submódulos, escribir el nuevo commit
-en `app/UPSTREAM` y compilar. Si algún cambio ya no encaja, `aplicar.py` dice cuál.
+Ya no se reciben cambios de KOReader. Si hace falta una corrección suya, se copia a mano.
 
 ## La clave de firma
 

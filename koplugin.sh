@@ -6,11 +6,12 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 ./boox.sh >/dev/null
 S="${BOOX_IP:-192.168.100.45}:$(cat .boox_port)"
-for f in koreader-plugin/biblioteca.koplugin/*.lua; do luajit -b "$f" /dev/null; done   # chequeo de sintaxis
+PLUGIN=core/plugins/biblioteca.koplugin
+for f in $PLUGIN/*.lua; do luajit -b "$f" /dev/null; done   # chequeo de sintaxis
 adb -s "$S" shell rm -rf /sdcard/koreader/plugins/biblioteca.koplugin   # sin restos de versiones viejas
-adb -s "$S" push koreader-plugin/biblioteca.koplugin /sdcard/koreader/plugins/ | tail -1
+adb -s "$S" push $PLUGIN /sdcard/koreader/plugins/ | tail -1
 adb -s "$S" shell mkdir -p /sdcard/koreader/fonts
-adb -s "$S" push koreader-plugin/fonts/. /sdcard/koreader/fonts/ | tail -1          # Literata (OFL)
+adb -s "$S" push core/resources/fonts/Literata-Regular.ttf /sdcard/koreader/fonts/ | tail -1          # Literata (OFL)
 # La app de desarrollo si está; si no, la de producción.  APP=… para elegir otra.
 if [[ -z "${APP:-}" ]]; then
   APP=dev.boox.lector

@@ -15,3 +15,4 @@ local.properties
 *.keystore
 .env
 dist/
+core/plugins/biblioteca.koplugin/biblioteca_version.lua

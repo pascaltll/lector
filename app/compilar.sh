@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Compila nuestra app y la firma.   Uso: app/compilar.sh dev|prod
-# El APK queda en dist/. KOReader se compila en su contenedor oficial (podman).
+# El APK queda en dist/. Se compila core/ en el contenedor de KOReader (podman).
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 CANAL="${1:?uso: app/compilar.sh dev|prod}"
-KO="${KOREADER_DIR:-$PWD/../koreader-boox}"
+KO="$PWD/core"
 JOBS="${JOBS:-2}"   # con 8 GB de RAM, más no cabe
 
 BASE="$(cat app/VERSION)"
@@ -16,18 +16,24 @@ if [[ "$CANAL" == prod ]]; then
 else
   VERSION="$BASE-dev.$NUMERO"
 fi
-[[ "$(git -C "$KO" rev-parse HEAD)" == "$(cat app/UPSTREAM)" ]] \
-  || { echo "KOReader no está en la versión fijada en app/UPSTREAM." >&2; exit 1; }
+if [[ "$CANAL" == prod ]]; then APP_ID=dev.boox.lector; NOMBRE="Lector"
+else APP_ID=dev.boox.lector.dev; NOMBRE="Lector dev"; fi
 
-python3 -I app/aplicar.py "$KO" "$CANAL" "$NUMERO" "$VERSION"
+# La app lee de aquí su versión; solo existe mientras se compila.
+INFO="$KO/plugins/biblioteca.koplugin/biblioteca_version.lua"
+REPO="$(cat app/REPO)"
+printf 'return { code = %s, version = "%s", channel = "%s", repo = "%s" }\n' \
+  "$NUMERO" "$VERSION" "$CANAL" "$REPO" > "$INFO"
+trap 'rm -f "$INFO"' EXIT
 
 rm -f "$KO"/koreader-android-arm64*.apk
 podman run --rm \
   --userns=keep-id:uid=1001,gid=1001 --security-opt label=disable \
-  -v "$(readlink -f "$KO")":/home/ko/koreader \
+  -v "$KO":/home/ko/koreader \
   -v koboox-ccache:/home/ko/.cache:U -v koboox-gradle:/home/ko/.gradle:U \
   -w /home/ko/koreader \
   -e PARALLEL_JOBS="$JOBS" -e ANDROID_VERSION="$NUMERO" -e ANDROID_NAME="$VERSION" \
+  -e LECTOR_APP_ID="$APP_ID" -e LECTOR_APP_NAME="$NOMBRE" \
   docker.io/koreader/koandroid:2.0.0-22.04 ./kodev release android-arm64
 
 mkdir -p dist

@@ -9,10 +9,10 @@ cómo modificarlo. Última actualización: 5 de diciembre de 2026 (KOReader con 
 
 | Pieza | Qué es | Estado |
 |---|---|---|
-| **Plugin de KOReader** `koreader-plugin/biblioteca.koplugin/` | Busca y descarga libros legales y documentos de estudio, los ordena en dos espacios (Lectura / Estudio) y los sincroniza con la nube. **Es la pieza principal.** | Funciona, probado en la Boox |
+| **Plugin de KOReader** `core/plugins/biblioteca.koplugin/` | Busca y descarga libros legales y documentos de estudio, los ordena en dos espacios (Lectura / Estudio) y los sincroniza con la nube. **Es la pieza principal.** | Funciona, probado en la Boox |
 | **App Android** `biblioteca/` | Primera versión en Kotlin + Jetpack Compose con las mismas ideas. | Abandonada y desinstalada de la Boox (el código queda como referencia) |
 | **Scripts** `boox.sh`, `koplugin.sh`, `dev.sh`, `shot.sh` | Conexión ADB, despliegue y capturas. | Funcionan |
-| **Notas de KOReader** `koreader-plugin/NOTAS_KOREADER.md` | Cómo funciona KOReader por dentro (plugins, widgets, red, configuración). | Referencia |
+| **Notas de KOReader** `docs/NOTAS_KOREADER.md` | Cómo funciona KOReader por dentro (plugins, widgets, red, configuración). | Referencia |
 | **Maqueta del rediseño** | https://claude.ai/artifact/MNaU6KpmuxLPNCbSyzpVaw | El plugin la implementa |
 
 ### Los dos espacios: Lectura y Estudio
@@ -263,7 +263,7 @@ biblioteca.koplugin/
 ├── biblioteca_jobs.lua     trabajos en segundo plano (procesos hijos)
 ├── biblioteca_http.lua     HTTP con redirecciones manuales, cabeceras, HEAD
 └── biblioteca_cloud.lua    sincronización WebDAV
-koreader-plugin/fonts/      Literata (licencia OFL) -> se copia a /sdcard/koreader/fonts
+core/resources/fonts/      Literata (licencia OFL) -> se copia a /sdcard/koreader/fonts
 ```
 
 **Regla de KOReader:** los módulos propios se cargan con `require` **arriba** de
