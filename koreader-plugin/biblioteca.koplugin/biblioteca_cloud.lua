@@ -283,6 +283,33 @@ function Cloud.pushMarks(conf, key, annotations, deleted)
     return { sent = true }
 end
 
+--- Solo la lista «Por leer»: recoge los cambios de la laptop y publica la de aquí.
+function Cloud.syncQueue(conf, queue)
+    local okr, wanted = pcall(readJson, conf, "porleer.json")
+    if not okr then
+        locate(conf)
+        wanted = readJson(conf, "porleer.json")
+    end
+    local ops = type(wanted.ops) == "table" and wanted.ops or {}
+    local catalog = readJson(conf, "biblioteca.json")
+    if not catalog.version then error("no se pudo leer el catálogo", 0) end
+    local list, done = Queue.apply(queue.list, ops, queue.applied)
+    local published = Queue.publish(list)
+    local function text(q, a)
+        return rapidjson.encode({ next(q) and q or false, next(a) and a or false }, { sort_keys = true })
+    end
+    if text(published, done) ~= text(catalog.queue or {}, catalog.queue_applied or {}) then
+        catalog.queue, catalog.queue_applied = published, done
+        local json = rapidjson.encode(catalog, { pretty = true, sort_keys = true })
+        local code = dav(conf, "PUT", joinUrl(conf.url, "Biblioteca") .. "/biblioteca.json", {
+            headers = { ["Content-Type"] = "application/json", ["Content-Length"] = #json },
+            source = ltn12.source.string(json),
+        })
+        if not ok(code) then error("no se pudo guardar el catálogo (" .. code .. ")", 0) end
+    end
+    return { url = conf.url, ops = ops }
+end
+
 --- Plantillas de dirección para los servicios más comunes.
 Cloud.PRESETS = {
     { "Yandex Disk", "https://webdav.yandex.ru", "Usuario de Yandex y una contraseña de aplicación (id.yandex.ru → Seguridad)." },

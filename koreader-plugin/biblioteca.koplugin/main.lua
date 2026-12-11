@@ -137,6 +137,7 @@ function Biblioteca:onShowBiblioteca()
     state.widget = UI:new{ plugin = self, store = store, st = state, screen = state.reopen_screen }
     state.reopen_screen = nil
     UIManager:show(state.widget, "flashui")
+    Auto.watch(store, state)
     return true
 end
 
@@ -145,6 +146,7 @@ function Biblioteca:showFromLauncher(mode)
     if state.widget then
         -- Desde el icono: siempre a Inicio. Al volver de un libro: donde estaba.
         if mode then state.widget:go("home") else state.widget:refresh("flashui") end
+        Auto.watch(store, state)
     else
         self:onShowBiblioteca()
     end

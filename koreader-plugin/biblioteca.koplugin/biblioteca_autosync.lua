@@ -14,6 +14,8 @@ local Queue = require("biblioteca_queue")
 
 local Auto = {}
 local MIN_GAP = 60 -- segundos entre dos intentos, salvo al cerrar un documento
+local WATCH = 20   -- con Biblioteca abierta, cada cuánto se revisa «Por leer»
+local MAX_WAIT = 600 -- con la laptop apagada, como mucho cada 10 minutos
 
 --- Lo que hay en la Boox en una sección ("libros" o "estudio"), como lo pide Cloud.sync.
 function Auto.books(store, section)
@@ -93,8 +95,52 @@ function Auto.start(store, state, force)
     end)
 end
 
+local function checkQueue(store, state, conf, done)
+    local snapshot = Queue.snapshot(store)
+    state.queue_job = Jobs.run(function() return Cloud.syncQueue(conf, snapshot) end, function(res, err)
+        state.queue_job = nil
+        if res then
+            conf.url = res.url -- se recuerda para no buscar la laptop cada vez
+            local w = state.widget
+            if Queue.receive(store, res.ops) > 0 and w then
+                w:refresh("ui")
+                UIManager:show(Notification:new{ text = "«Por leer» actualizada desde la laptop" })
+            end
+        end
+        done(res ~= nil)
+    end)
+end
+
+--- Mientras Biblioteca está abierta, mantiene «Por leer» al día con la laptop.
+function Auto.watch(store, state)
+    local conf = store:get("cloud")
+    if not conf or not conf.lector_id then return end
+    if state.watch then UIManager:unschedule(state.watch) end
+    local wait = WATCH
+    local function tick()
+        if state.watch ~= tick or not state.widget then return end
+        if state.syncing or state.queue_job or not NetworkMgr:isConnected() then
+            return UIManager:scheduleIn(wait, tick)
+        end
+        checkQueue(store, state, conf, function(reached)
+            wait = reached and WATCH or math.min(wait * 2, MAX_WAIT)
+            UIManager:scheduleIn(wait, tick)
+        end)
+    end
+    state.watch = tick
+    UIManager:scheduleIn(5, tick)
+end
+
 --- Antes de abrir un documento: que la sincronización no escriba sus datos a la vez.
 function Auto.cancel(state)
+    if state.queue_job then
+        state.queue_job:cancel()
+        state.queue_job = nil
+    end
+    if state.watch then
+        UIManager:unschedule(state.watch)
+        state.watch = nil
+    end
     if state.auto_job then
         state.auto_job:cancel()
         state.auto_job, state.syncing, state.auto_last = nil, false, nil
