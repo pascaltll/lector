@@ -216,11 +216,29 @@ local function addFormat(formats, seen, label, href)
     end
 end
 
---- Entradas Atom (OPDS 1.x) → libros. Las carpetas (sin descarga) se ignoran.
+--- Nombres sin repetir (Komga y otros repiten al autor), unidos con comas.
+local function joinNames(list)
+    local names, seen = {}, {}
+    for _, author in ipairs(list) do
+        local name = text(author)
+        if name ~= "" and not seen[name] then seen[name] = true; names[#names + 1] = name end
+    end
+    return table.concat(names, ", ")
+end
+
+--- Algunos servidores (Komga, Kavita) rellenan la sinopsis con «epub - 1.2 MiB».
+local function realDescription(value)
+    local d = plain(value)
+    if d == "" or d:match("^%w+ %- [%d%.,]+ %a+$") then return nil end
+    return d
+end
+
+--- Entradas Atom (OPDS 1.x). Devuelve los libros y las carpetas (series, autores…):
+-- direcciones de catálogos que contienen más libros.
 function O.booksFromAtom(feed, base, source_id)
-    local books = {}
+    local books, folders = {}, {}
     for _, entry in ipairs((feed.feed or feed).entry or {}) do
-        local formats, seen, cover, thumb = {}, {}, nil, nil
+        local formats, seen, cover, thumb, folder = {}, {}, nil, nil, nil
         for _, link in ipairs(entry.link or {}) do
             if link.href then
                 local href = absolute(base, link.href)
@@ -230,14 +248,13 @@ function O.booksFromAtom(feed, base, source_id)
                     cover = href
                 elseif link.rel == "http://opds-spec.org/image/thumbnail" then
                     thumb = href
+                elseif (link.type or ""):find("opds-catalog", 1, true) and link.rel ~= "alternate" then
+                    folder = folder or href
                 end
             end
         end
-        local names = {}
-        for _, author in ipairs(entry.author or {}) do
-            local name = text(author)
-            if name ~= "" then names[#names + 1] = name end
-        end
+        if #formats == 0 and folder then folders[#folders + 1] = folder end
+        local authors = joinNames(entry.author or {})
         local language = text(entry["dcterms:language"] or entry["dc:language"])
         local date = ""
         for _, field in ipairs({ "dcterms:issued", "dc:date", "published" }) do
@@ -247,20 +264,23 @@ function O.booksFromAtom(feed, base, source_id)
             source_id = source_id,
             id = text(entry.id) ~= "" and text(entry.id) or text(entry.title),
             title = plain(entry.title) ~= "" and plain(entry.title) or "Sin título",
-            authors = table.concat(names, ", "),
+            authors = authors,
             language = language ~= "" and language or nil,
             year = date:match("^%d%d%d%d") or nil,
-            description = plain(entry.summary or entry.content) ~= "" and plain(entry.summary or entry.content) or nil,
+            description = realDescription(entry.summary) or realDescription(entry.content),
             cover_url = cover or thumb,
         }, formats)
         if book then books[#books + 1] = book end
     end
-    return books
+    return books, folders
 end
 
---- Publicaciones OPDS 2.0 (JSON) → libros.
+--- Publicaciones OPDS 2.0 (JSON). Devuelve los libros y las carpetas, como booksFromAtom.
 function O.booksFromJSON(feed, base, source_id)
-    local books = {}
+    local books, folders = {}, {}
+    for _, nav in ipairs(feed.navigation or {}) do
+        if nav.href then folders[#folders + 1] = absolute(base, nav.href) end
+    end
     for _, pub in ipairs(feed.publications or {}) do
         local meta = pub.metadata or {}
         local formats, seen = {}, {}
@@ -274,42 +294,51 @@ function O.booksFromJSON(feed, base, source_id)
                 end
             end
         end
-        local names = {}
-        for _, author in ipairs(asList(meta.author)) do
-            local name = text(author)
-            if name ~= "" then names[#names + 1] = name end
-        end
         local cover = pub.images and pub.images[1] and pub.images[1].href
         local language = text(asList(meta.language)[1])
         local book = finish({
             source_id = source_id,
             id = text(meta.identifier) ~= "" and text(meta.identifier) or text(meta.title),
             title = plain(meta.title) ~= "" and plain(meta.title) or "Sin título",
-            authors = table.concat(names, ", "),
+            authors = joinNames(asList(meta.author)),
             language = language ~= "" and language or nil,
             year = text(meta.published):match("^%d%d%d%d") or nil,
-            description = plain(meta.description) ~= "" and plain(meta.description) or nil,
+            description = realDescription(meta.description),
             cover_url = cover and absolute(base, cover) or nil,
         }, formats)
         if book then books[#books + 1] = book end
     end
-    return books
+    return books, folders
 end
 
 ---------------------------------------------------------------- fuente para el buscador
+local MAX_FOLDERS, MAX_BOOKS = 8, 60
+
+--- Pide un catálogo y devuelve sus libros y sus carpetas, o nil, error.
+local function read(url, source_id)
+    local feed, kind = O.fetch(url)
+    if not feed then return nil, kind end
+    if kind == "json" then return O.booksFromJSON(feed, url, source_id) end
+    return O.booksFromAtom(feed, url, source_id)
+end
+
 function O.source(cat)
-    local source = { id = "opds:" .. cat.id, name = cat.name, catalog = cat, modes = { lectura = true, estudio = true } }
+    local source = { id = "opds-" .. cat.id, name = cat.name, catalog = cat, modes = { lectura = true, estudio = true } }
 
     function source.search(query)
         local root, kind = O.fetch(cat.url)
         if not root then return nil, kind end
         local template, err = O.searchTemplate(root, kind, cat.url)
         if not template then return nil, err end
-        local url = fill(template, query)
-        local feed, kind2 = O.fetch(url)
-        if not feed then return nil, kind2 end
-        if kind2 == "json" then return O.booksFromJSON(feed, url, source.id) end
-        return O.booksFromAtom(feed, url, source.id)
+        local books, folders = read(fill(template, query), source.id)
+        if not books then return nil, folders end
+        -- Komga y Kavita buscan series, no libros: se entra en las primeras para ver sus archivos
+        for i = 1, math.min(#folders, MAX_FOLDERS) do
+            if #books >= MAX_BOOKS then break end
+            local more = read(folders[i], source.id)
+            for _, book in ipairs(more or {}) do books[#books + 1] = book end
+        end
+        return books
     end
 
     return source

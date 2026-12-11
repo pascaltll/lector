@@ -6,7 +6,6 @@ local Dialogs = require("biblioteca_dialogs")
 local ButtonDialog, InfoMessage, ConfirmBox, Notification = Dialogs.Sheet, Dialogs.Alert, Dialogs.Confirm, Dialogs.Toast
 local NetworkMgr = require("ui/network/manager")
 local UIManager = require("ui/uimanager")
-local MultiInputDialog = require("ui/widget/multiinputdialog")
 local Jobs = require("biblioteca_jobs")
 local Http = require("biblioteca_http")
 local Opds = require("biblioteca_opds")
@@ -92,7 +91,7 @@ function UI:editCatalog(cat)
         end
         self:testCatalog(conf, cat)
     end }
-    dlg = MultiInputDialog:new{
+    dlg = Dialogs.Form:new{
         title = cat and "Editar catálogo" or "Añadir catálogo",
         fields = {
             { description = "Nombre", text = cat and cat.name or "", hint = "Mi Calibre" },
@@ -122,7 +121,9 @@ function UI:testCatalog(conf, old)
     NetworkMgr:runWhenOnline(function()
         Jobs.run(function()
             Http.setCredentials({ conf }) -- en este proceso aparte: solo para la prueba
-            return Opds.test(conf)
+            local info, problem = Opds.test(conf)
+            if not info then error(problem, 0) end -- el proceso aparte solo devuelve un valor
+            return info
         end, function(info, err)
             UIManager:close(msg)
             if info then

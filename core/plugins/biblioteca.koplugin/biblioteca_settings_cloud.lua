@@ -13,7 +13,6 @@ local util = require("util")
 local Cloud = require("biblioteca_cloud")
 local Lector = require("biblioteca_lector")
 local Auto = require("biblioteca_autosync")
-local MultiInputDialog = require("ui/widget/multiinputdialog")
 local Jobs = require("biblioteca_jobs")
 local UI = require("biblioteca_ui")
 
@@ -91,7 +90,7 @@ end
 function UI:askCloud(preset)
     local cur = self.store:get("cloud") or {}
     local dlg
-    dlg = MultiInputDialog:new{
+    dlg = Dialogs.Form:new{
         title = preset[1],
         fields = {
             { description = "Dirección WebDAV", text = (cur.url and cur.url ~= "") and cur.url or preset[2], hint = "https://…" },

@@ -96,7 +96,7 @@ function Store:showCovers() return self:get("real_covers", true) end
 
 ----------------------------------------------------------------- portadas
 function Store:coverPath(book)
-    local key = (book.source_id or "x") .. "_" .. tostring(book.id):gsub("[^%w]", "_")
+    local key = ((book.source_id or "x") .. "_" .. tostring(book.id)):gsub("[^%w]", "_")
     return self.cover_dir .. "/" .. key .. ".jpg"
 end
 

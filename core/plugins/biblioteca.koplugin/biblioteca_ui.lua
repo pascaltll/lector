@@ -25,6 +25,7 @@ local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local Http = require("biblioteca_http")
 local Jobs = require("biblioteca_jobs")
+local logger = require("logger")
 local Reading = require("biblioteca_reading")
 local Sources = require("biblioteca_sources")
 local Screen = Device.screen
@@ -337,7 +338,9 @@ function UI:fetchCovers()
     if #need == 0 or not NetworkMgr:isOnline() then return end
     Jobs.run(function()
         for _, n in ipairs(need) do
-            if not Http.download(n.url, n.path .. ".part") then
+            local ok, err = Http.download(n.url, n.path .. ".part")
+            if not ok then
+                logger.warn("Biblioteca: portada no disponible:", n.url, err)
                 local f = io.open(n.path .. ".none", "w"); if f then f:close() end
             else
                 os.rename(n.path .. ".part", n.path)

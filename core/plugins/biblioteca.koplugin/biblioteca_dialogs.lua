@@ -367,6 +367,7 @@ function Custom:build(k, SW, SH) return self.builder(k, SW, SH, self) end
 
 Dialogs.Sheet, Dialogs.Alert, Dialogs.Confirm, Dialogs.Toast, Dialogs.Custom = Sheet, Alert, Confirm, Toast, Custom
 Dialogs.Entry = Entry
+require("biblioteca_dialogs_form")(Dialogs, Base)
 
 require("biblioteca_dialogs_restyle")(Dialogs, Sheet, Alert, Confirm, Toast)
 
