@@ -77,6 +77,63 @@ local function apply(ui, opt, pos)
     end
 end
 
+--- Una opción = su nombre (con «?» si tiene ayuda) y una fila de botones con los valores.
+-- `choose(pos)` se llama al tocar uno.
+local function optionBlock(k, ui, o, CW, choose)
+    local PAPER, ACCENT = k.theme()
+    local conf, doc = ui.document.configurable, ui.document
+    local opt = o.opt
+    local enabled = not opt.enabled_func or call(opt.enabled_func, conf, doc) ~= false
+    local list, sel = choices(opt, conf)
+    local parts = { k.vs(14) }
+    local help = opt.help_text or (opt.help_text_func and call(opt.help_text_func, conf, doc))
+    local nameW = k.txt(o.name, "sansb", 13, { color = enabled and ACCENT or k.SOFT, max_width = CW - k.px(30) })
+    local nameRow = nameW
+    if help then
+        local q = k.txt("?", "sansb", 12, { color = k.MUTED })
+        nameRow = k.tap(k.box(CW, k.px(22), k.row(nameW, k.gap(CW - nameW:getSize().w - q:getSize().w), q)),
+            function() UIManager:show(Dialogs.Alert:new{ text = o.name .. "\n\n" .. help }) end)
+    end
+    parts[#parts + 1] = nameRow
+    parts[#parts + 1] = k.vs(8)
+    -- columnas según lo largo de los textos
+    local longest = 0
+    for _, c in ipairs(list) do longest = math.max(longest, #c.text) end
+    local per = longest <= 4 and 6 or (longest <= 9 and 4 or 3)
+    per = math.min(per, #list)
+    local g = k.px(8)
+    local bw = math.floor((CW - (per - 1) * g) / per)
+    for i = 1, #list, per do
+        local cells = {}
+        for j = i, math.min(#list, i + per - 1) do
+            local c = list[j]
+            if j > i then cells[#cells + 1] = k.gap(g) end
+            local on = sel == c.pos
+            local t = k.txt(c.text, on and "sansb" or "sans", 13,
+                { color = on and k.WHITE or (not enabled and k.SOFT or nil), max_width = bw - k.px(8) })
+            cells[#cells + 1] = k.tap(k.box(bw, k.px(42), t, { align = "center",
+                bg = on and (enabled and ACCENT or k.SOFT) or PAPER, border = on and 0 or k.thin(1.5),
+                border_color = enabled and k.BLACK or k.SOFT }),
+                enabled and function() choose(c.pos) end or function() end)
+        end
+        if i > 1 then parts[#parts + 1] = k.vs(g) end
+        parts[#parts + 1] = k.row(unpack(cells))
+    end
+    parts.align = "left"
+    return k.VG(parts)
+end
+
+--- Reparte los bloques en páginas de alto `avail`.
+local function paginate(blocks, avail)
+    local pages, cur, used = { {} }, 1, 0
+    for _, b in ipairs(blocks) do
+        local h = b:getSize().h
+        if used + h > avail and used > 0 then cur = cur + 1; pages[cur] = {}; used = 0 end
+        table.insert(pages[cur], b); used = used + h
+    end
+    return pages
+end
+
 --- Abre la pantalla. `tab` y `page`: dónde estaba (al reabrir tras un cambio).
 function O.show(ui, back, tab, page)
     local tables = ui.config and ui.config.options
@@ -142,61 +199,16 @@ function O.show(ui, back, tab, page)
         end
         local tabRow = k.flow(pills, CW, k.px(8))
 
-        -- bloques: una opción = nombre + botones
         local blocks = {}
         for _, o in ipairs(tabs[tab].opts) do
-            local opt = o.opt
-            local enabled = not opt.enabled_func or call(opt.enabled_func, conf, doc) ~= false
-            local list, sel = choices(opt, conf)
-            local parts = { k.vs(14) }
-            local help = opt.help_text or (opt.help_text_func and call(opt.help_text_func, conf, doc))
-            local nameW = k.txt(o.name, "sansb", 13, { color = enabled and ACCENT or k.SOFT, max_width = CW - k.px(30) })
-            local nameRow = nameW
-            if help then
-                local q = k.txt("?", "sansb", 12, { color = k.MUTED })
-                nameRow = k.tap(k.box(CW, k.px(22), k.row(nameW, k.gap(CW - nameW:getSize().w - q:getSize().w), q)),
-                    function() UIManager:show(Dialogs.Alert:new{ text = o.name .. "\n\n" .. help }) end)
-            end
-            parts[#parts + 1] = nameRow
-            parts[#parts + 1] = k.vs(8)
-            -- columnas según lo largo de los textos
-            local longest = 0
-            for _, c in ipairs(list) do longest = math.max(longest, #c.text) end
-            local per = longest <= 4 and 6 or (longest <= 9 and 4 or 3)
-            per = math.min(per, #list)
-            local g = k.px(8)
-            local bw = math.floor((CW - (per - 1) * g) / per)
-            for i = 1, #list, per do
-                local cells = {}
-                for j = i, math.min(#list, i + per - 1) do
-                    local c = list[j]
-                    if j > i then cells[#cells + 1] = k.gap(g) end
-                    local on = sel == c.pos
-                    local t = k.txt(c.text, on and "sansb" or "sans", 13,
-                        { color = on and k.WHITE or (not enabled and k.SOFT or nil), max_width = bw - k.px(8) })
-                    cells[#cells + 1] = k.tap(k.box(bw, k.px(42), t, { align = "center",
-                        bg = on and (enabled and ACCENT or k.SOFT) or PAPER, border = on and 0 or k.thin(1.5),
-                        border_color = enabled and k.BLACK or k.SOFT }),
-                        enabled and function()
-                            apply(ui, opt, c.pos)
-                            reopen(tab, page)
-                        end or function() end)
-                end
-                if i > 1 then parts[#parts + 1] = k.vs(g) end
-                parts[#parts + 1] = k.row(unpack(cells))
-            end
-            parts.align = "left"
-            blocks[#blocks + 1] = k.VG(parts)
+            blocks[#blocks + 1] = optionBlock(k, ui, o, CW, function(pos)
+                apply(ui, o.opt, pos)
+                reopen(tab, page)
+            end)
         end
 
-        -- páginas de bloques
         local avail = HH - headH - footH - tabRow:getSize().h - k.px(30)
-        local pages, cur, used = { {} }, 1, 0
-        for _, b in ipairs(blocks) do
-            local h = b:getSize().h
-            if used + h > avail and used > 0 then cur = cur + 1; pages[cur] = {}; used = 0 end
-            table.insert(pages[cur], b); used = used + h
-        end
+        local pages = paginate(blocks, avail)
         page = math.max(1, math.min(#pages, page or 1))
         local items = { k.vs(16), tabRow, k.vs(6) }
         for _, b in ipairs(pages[page]) do items[#items + 1] = b end
