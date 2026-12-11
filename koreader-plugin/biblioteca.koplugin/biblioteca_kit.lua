@@ -31,9 +31,10 @@ local Screen = Device.screen
 
 ----------------------------------------------------------------- medidas
 local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
-local MUTED = Blitbuffer.ColorRGB32(0x44, 0x44, 0x44, 0xFF)
-local SOFT = Blitbuffer.ColorRGB32(0x88, 0x88, 0x88, 0xFF)
-local TRACK = Blitbuffer.ColorRGB32(0xDD, 0xDD, 0xDD, 0xFF)
+-- En la pantalla Kaleido los grises se ven lavados: el texto secundario va casi negro.
+local MUTED = Blitbuffer.ColorRGB32(0x1A, 0x1A, 0x1A, 0xFF)
+local SOFT = Blitbuffer.ColorRGB32(0x4D, 0x4D, 0x4D, 0xFF)
+local TRACK = Blitbuffer.ColorRGB32(0xCC, 0xCC, 0xCC, 0xFF)
 -- Tema del espacio actual (lo fija UI:render): fondo y color de acento.
 local PAPER, ACCENT = WHITE, BLACK
 local function hex(s)
@@ -315,7 +316,7 @@ local MODES = {
         continue = "SEGUIR LEYENDO", recent = "DESCARGADOS", lib_title = "Mis libros",
         empty = "Aún no has descargado libros. Busca uno arriba: se guardan en ",
         search_title = "Buscar libros", search_hint = "Título, autor o tema",
-        header = "#000000", paper = "#F5EFE3", accent = "#000000",
+        header = "#000000", paper = "#FFFFFF", accent = "#000000",
         tabs = { { "home", "Inicio" }, { "results", "Buscar" }, { "library", "Mis libros" }, { "settings", "Ajustes" } },
     },
     estudio = {
