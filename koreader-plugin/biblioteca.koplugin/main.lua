@@ -25,6 +25,7 @@ require("biblioteca_options") -- ajustes avanzados de página y texto
 local Auto = require("biblioteca_autosync")
 local Marks = require("biblioteca_marks")
 local Live = require("biblioteca_live")
+local Rotation = require("biblioteca_rotation")
 local _ = require("gettext")
 
 -- KOReader crea una instancia del plugin en el explorador y otra en cada
@@ -136,6 +137,7 @@ function Biblioteca:onShowBiblioteca()
     if state.widget then return true end
     state.widget = UI:new{ plugin = self, store = store, st = state, screen = state.reopen_screen }
     state.reopen_screen = nil
+    Rotation.apply(store)
     UIManager:show(state.widget, "flashui")
     Auto.watch(store, state)
     return true
@@ -187,6 +189,7 @@ end
 -- Recién abierto un documento de Estudio: si es una presentación (páginas
 -- horizontales), mostrar la página entera en vez de ajustar al ancho.
 function Biblioteca:onReaderReady()
+    UIManager:nextTick(function() Rotation.apply(store) end) -- después de la del documento
     if self.live then self.live:stop() end
     self.live = Live.new(self.ui, store)
     if state.opening_msg then UIManager:close(state.opening_msg); state.opening_msg = nil end
@@ -344,6 +347,7 @@ function Biblioteca:onSuspend()
 end
 
 function Biblioteca:onResume()
+    Rotation.apply(store)
     if self.live then self.live:schedule(5) end -- la Wi-Fi tarda en volver
     if state.neo_open then -- de vuelta del lector de Boox: poner al día el progreso
         state.neo_open = nil

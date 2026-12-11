@@ -4,6 +4,7 @@ Ajustes (lectura, pantalla, KOReader, fuentes, idioma) y la nube.
 Añade sus métodos a la ventana de Biblioteca (biblioteca_ui).
 --]]
 local Dialogs = require("biblioteca_dialogs")
+local Rotation = require("biblioteca_rotation")
 local Eink = require("biblioteca_eink")
 local ButtonDialog, ConfirmBox = Dialogs.Sheet, Dialogs.Confirm -- con nuestro estilo
 local Device = require("device")
@@ -49,6 +50,8 @@ function UI:page_settings(bodyH)
             { "Pantalla al leer (KOReader)", self.store:get("screen_auto", true)
                 and "Automática: limpia más a menudo escaneados y slides, menos las novelas"
                 or "La de KOReader, igual para todo", function() self:chooseScreen() end },
+            { "Giro de pantalla", Rotation.current(self.store).name,
+                function() self:chooseRotation() end },
             { "Pantalla en Biblioteca", (function()
                 for _, l in ipairs(Eink.LEVELS) do if l.id == Eink.level() then return l.name .. " · " .. l.desc end end
             end)(), function() self:chooseEink() end },
@@ -227,6 +230,20 @@ function UI:chooseEink()
             .. "limpian los restos según el nivel:\n" .. table.concat(lines, "\n"),
         buttons = rows,
     }
+    UIManager:show(dlg)
+end
+
+function UI:chooseRotation()
+    local dlg
+    local rows = {}
+    local now = Rotation.current(self.store).id
+    for _, c in ipairs(Rotation.CHOICES) do
+        rows[#rows + 1] = { { text = c.name .. (c.id == now and "  ✓" or ""), callback = function()
+            UIManager:close(dlg); Rotation.choose(self.store, c.id); self:refresh("ui")
+        end } }
+    end
+    rows[#rows + 1] = { { text = "Cancelar", callback = function() UIManager:close(dlg) end } }
+    dlg = ButtonDialog:new{ title = "Giro de pantalla", buttons = rows }
     UIManager:show(dlg)
 end
 
