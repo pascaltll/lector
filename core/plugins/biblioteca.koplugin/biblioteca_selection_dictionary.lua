@@ -81,10 +81,21 @@ function S.order(results, word, language)
     return out
 end
 
+--- El idioma que sigue al actual en la lista de Wikipedia (o nil si solo hay uno).
+function S.nextLanguage(languages, current)
+    if not languages or #languages < 2 then return nil end
+    for i, code in ipairs(languages) do
+        if code == current then return languages[i % #languages + 1] end
+    end
+    return languages[1]
+end
+
 local function dictionary(rd, word, results, close_callback)
-    local hl = rd.highlight
+    local hl = rd.ui and rd.ui.highlight
     local props = rd.ui and rd.ui.doc_props
-    results = S.order(results, word, props and props.language)
+    local wiki = rd.is_wiki
+    -- Wikipedia ya viene ordenada por relevancia
+    if not wiki then results = S.order(results, word, props and props.language) end
     local missing = results[1].no_result
     if missing then
         results = { { word = word, dict = "Sin resultados", definition = results[1].lookup_cancelled
@@ -116,7 +127,8 @@ local function dictionary(rd, word, results, close_callback)
             local items = { k.vs(18) }
             local function add(w) items[#items + 1] = w end
             add(k.para(r.word or word, "serif", 26, CW, k.px(70), { bold = true, bg = PAPER }))
-            local source = r.dict or "Diccionario"
+            local source = wiki and ("Wikipedia " .. (r.lang or ""):upper()) or r.dict or "Diccionario"
+            if r.is_wiki_fullpage then source = source .. "  ·  artículo completo" end
             if #results > 1 then source = source .. "  ·  " .. entry .. " de " .. #results end
             add(k.txt(source, "sans", 12, { color = k.MUTED, max_width = CW }))
             add(k.vs(10))
@@ -132,7 +144,7 @@ local function dictionary(rd, word, results, close_callback)
             local whole = body({})
             local line_h, total = whole.line_height_px, #whole.vertical_string_list
             whole:free()
-            local per = math.max(4, math.floor(SH * 0.36 / line_h))
+            local per = math.max(4, math.floor(SH * (r.is_wiki_fullpage and 0.62 or 0.36) / line_h))
             local pages = math.max(1, math.ceil(total / per))
             page = math.max(1, math.min(page, pages))
             if pages == 1 then
@@ -162,7 +174,7 @@ local function dictionary(rd, word, results, close_callback)
                     turn(entry, page < pages and page + 1 or 1) }
             end
             if #results > 1 then
-                nav[#nav + 1] = { "Otro diccionario", turn(entry % #results + 1, 1) }
+                nav[#nav + 1] = { wiki and "Otro resultado" or "Otro diccionario", turn(entry % #results + 1, 1) }
             end
             if #nav > 0 then strip(nav); add(k.vs(10)) end
 
@@ -174,7 +186,17 @@ local function dictionary(rd, word, results, close_callback)
                     hl:clear()
                 end) }
             end
-            if Device:isAndroid() then
+            if wiki then
+                -- volver a consultar Wikipedia: otra tarjeta sustituye a esta
+                local function again(title, full, lang)
+                    return closing(function() rd:onLookupWikipedia(title, true, nil, full, lang, close_callback) end)
+                end
+                if not r.is_wiki_fullpage then
+                    actions[#actions + 1] = { "Artículo completo", again(r.word, true, r.lang) }
+                end
+                local lang = S.nextLanguage(rd.wiki_languages, r.lang)
+                if lang then actions[#actions + 1] = { "En " .. lang:upper(), again(word, false, lang) } end
+            elseif Device:isAndroid() then
                 actions[#actions + 1] = { "Traducir", closing(function()
                     S.translate(rd.ui, word)
                     finished()

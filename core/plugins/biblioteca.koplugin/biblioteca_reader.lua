@@ -105,7 +105,9 @@ function R.moreSheet(ui)
     local dlg
     local function ev(name) return function() UIManager:nextTick(function() ui:handleEvent(Event:new(name)) end) end end
     local buttons = {
-        { { text = "Menú completo de KOReader", callback = ev("ShowMenu") } },
+        { { text = "Todos los ajustes", callback = function()
+            UIManager:nextTick(function() require("biblioteca_menu").show(ui) end)
+        end } },
         { { text = ui.paging and "Ajustes avanzados de página" or "Ajustes avanzados de texto", callback = function()
             UIManager:nextTick(function() require("biblioteca_options").show(ui) end)
         end } },
@@ -113,7 +115,7 @@ function R.moreSheet(ui)
         { { text = "Información del libro", callback = ev("ShowBookInfo") } },
         { { text = "Cerrar", callback = function() end } },
     }
-    dlg = Dialogs.Sheet:new{ title = "Más opciones\n\nLo que Biblioteca no cubre sigue en los menús de KOReader.", buttons = buttons }
+    dlg = Dialogs.Sheet:new{ title = "Más opciones", buttons = buttons }
     UIManager:show(dlg)
 end
 

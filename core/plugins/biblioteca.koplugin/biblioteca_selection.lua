@@ -183,22 +183,24 @@ function S.install(ui, prepare, enabled)
             return orig(self, index)
         end
     end
-    local rd = ui.dictionary
-    if rd and not rd._biblioteca_card then
-        rd._biblioteca_card = true
-        local orig = rd.showDict
-        rd.showDict = function(self, word, results, boxes, link, close_callback)
-            -- Wikipedia y los enlaces dentro de una definición usan la ventana de KOReader
-            if enabled() and results and results[1] and not self.is_wiki and not link then
-                local ok, err = pcall(function()
-                    prepare()
-                    self:dismissLookupInfo()
-                    S.dictionary(self, word, results, close_callback)
-                end)
-                if ok then return end
-                logger.warn("Biblioteca: ficha del diccionario:", err)
+    -- Diccionario y Wikipedia en nuestra tarjeta. Los enlaces dentro de una definición
+    -- siguen usando la ventana de KOReader.
+    for _, rd in pairs({ ui.dictionary, ui.wikipedia }) do
+        if not rd._biblioteca_card then
+            rd._biblioteca_card = true
+            local orig = rd.showDict
+            rd.showDict = function(self, word, results, boxes, link, close_callback)
+                if enabled() and results and results[1] and not link then
+                    local ok, err = pcall(function()
+                        prepare()
+                        self:dismissLookupInfo()
+                        S.dictionary(self, word, results, close_callback)
+                    end)
+                    if ok then return end
+                    logger.warn("Biblioteca: ficha del diccionario:", err)
+                end
+                return orig(self, word, results, boxes, link, close_callback)
             end
-            return orig(self, word, results, boxes, link, close_callback)
         end
     end
 end

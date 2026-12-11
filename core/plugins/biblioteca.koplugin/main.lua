@@ -23,6 +23,7 @@ local Footer = require("biblioteca_footer")
 local Boox = require("biblioteca_boox")
 local Eink = require("biblioteca_eink")
 require("biblioteca_options") -- ajustes avanzados de página y texto
+require("biblioteca_menu") -- el menú completo del lector
 local Auto = require("biblioteca_autosync")
 local Marks = require("biblioteca_marks")
 local Live = require("biblioteca_live")
