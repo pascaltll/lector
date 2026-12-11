@@ -26,6 +26,7 @@ function UI:chooseCloud()
         buttons[#buttons + 1] = { { text = p[1], callback = function() UIManager:close(dlg); self:askCloud(p) end } }
     end
     if self.store:get("cloud") then
+        buttons[#buttons + 1] = { { text = "Papelera…", callback = function() UIManager:close(dlg); self:openTrash() end } }
         buttons[#buttons + 1] = { { text = "Desconectar la nube", callback = function()
             UIManager:close(dlg)
             self.store:set("cloud", nil)
@@ -142,8 +143,9 @@ function UI:syncCloud()
     self.st.syncing = true
     self:refresh("ui")
     local device = Device.model or "Boox"
+    local rm = require("biblioteca_removed").snapshot(self.store)
     NetworkMgr:runWhenOnline(function()
-        Jobs.run(function() return Cloud.sync(conf, dir, books, device, section, queue) end, function(res, err)
+        Jobs.run(function() return Cloud.sync(conf, dir, books, device, section, queue, rm) end, function(res, err)
             self.st.syncing = false
             local w = self:live()
             if not res then

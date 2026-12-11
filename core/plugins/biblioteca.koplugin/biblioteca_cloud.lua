@@ -22,6 +22,7 @@ local Annotations = require("biblioteca_annotations")
 local Marks = require("biblioteca_marks")
 local Neo = require("biblioteca_neo")
 local Queue = require("biblioteca_queue")
+local Removed = require("biblioteca_removed")
 
 local Dav = require("biblioteca_cloud_dav")
 local joinUrl, dav, ok, locate = Dav.joinUrl, Dav.dav, Dav.ok, Dav.locate
@@ -102,8 +103,9 @@ end
 --- Sincroniza. `local_books`: lista de { name, path, size, meta } de la Boox.
 -- `section`: "libros" (Lectura, carpeta plana) o "estudio" (una subcarpeta por materia;
 -- los nombres van como "Materia/archivo.pdf").
+-- `rm`: estado de lápidas de esta Boox (ver biblioteca_removed). `result.removal` lo devuelve actualizado.
 -- Devuelve { up = {...nombres}, down = { {path, meta}... }, total = n }.
-function Cloud.sync(conf, dir, local_books, device, section, queue)
+function Cloud.sync(conf, dir, local_books, device, section, queue, rm)
     locate(conf)
     section = section or "libros"
     local key = section == "libros" and "books" or "study"
@@ -141,10 +143,33 @@ function Cloud.sync(conf, dir, local_books, device, section, queue)
     local result = { up = {}, down = {}, failed = {} }
     local here = {}
 
+    -- lápidas: lo que se borró «de todos» no se sube, no se baja y se quita de aquí
+    local quitados = conf.lector_id and readJson(conf, "quitados.json") or {}
+    local ops = Removed.applyOps(rm, catalog, section, remote, device, quitados)
+    local present, paths = {}, {}
+    for _, b in ipairs(local_books) do present[b.name] = true; paths[b.name] = b.path end
+    local tombs = Removed.tombstones(catalog, quitados, section)
+    local plan = Removed.plan(tombs, present, remote, Removed.empty(rm), section)
+    local gone = {}
+    for _, name in ipairs(plan.delete) do
+        if os.remove(paths[name]) then gone[name] = paths[name] end
+    end
+    for _, name in ipairs(plan.readd) do catalog.removed[section .. "/" .. name] = nil end
+    local applied = ops.applied
+    for key, at in pairs(plan.applied) do applied[key] = at end
+    for _, name in ipairs(plan.delete) do
+        if not gone[name] then applied[section .. "/" .. name] = nil end -- no se pudo borrar: se reintenta
+    end
+    result.removal = { done = ops.done, applied = applied, forget = ops.forget, unskip = plan.unskip,
+        deleted = {}, held = plan.hold, readded = plan.readd, unrestorable = ops.unrestorable }
+    for _, path in pairs(gone) do result.removal.deleted[#result.removal.deleted + 1] = path end
+    for _, key in ipairs(plan.forget) do result.removal.forget[#result.removal.forget + 1] = key end
+
     -- subir lo que solo está en la Boox
     for _, b in ipairs(local_books) do
         here[b.name] = true
-        if not remote[b.name] then
+        if gone[b.name] then goto continue end
+        if not remote[b.name] and not plan.skipUp[b.name] then
             local folder = b.name:match("^(.+)/[^/]+$")
             if folder and not made[folder] then mkcol(conf, remoteUrl(folder)); made[folder] = true end
             -- un archivo que falla no detiene a los demás: se cuenta y se reintenta la próxima vez
@@ -166,11 +191,12 @@ function Cloud.sync(conf, dir, local_books, device, section, queue)
             entry.read_on = device
         end
         books[b.name] = entry
+        ::continue::
     end
 
     -- bajar lo que solo está en la nube
     for name in pairs(remote) do
-        if not here[name] and name:match("%.%w+$") then
+        if not here[name] and not plan.skipDown[name] and name:match("%.%w+$") then
             local path = dir .. "/" .. name
             local folder = path:match("^(.+)/[^/]+$")
             if folder then lfs.mkdir(folder) end
@@ -251,6 +277,29 @@ function Cloud.syncQueue(conf, queue)
         saveCatalog(conf, catalog)
     end
     return { url = conf.url, ops = ops }
+end
+
+--- Lo que hay en la papelera de la nube: lápidas de las Boox y de la laptop.
+-- Devuelve { items = { {key, title, at, by, source} } } con lo más reciente primero.
+function Cloud.trash(conf)
+    local catalog = readOrLocate(conf, "biblioteca.json")
+    local laptop = conf.lector_id and readJson(conf, "quitados.json") or {}
+    local items = {}
+    local function add(map, source)
+        for key, t in pairs(type(map) == "table" and map or {}) do
+            if type(t) == "table" then
+                local section, name = key:match("^(%w+)/(.+)$")
+                local entry = section and type(catalog[section == "estudio" and "study" or "books"]) == "table"
+                    and catalog[section == "estudio" and "study" or "books"][name] or {}
+                items[#items + 1] = { key = key, title = entry.title or (name or key):gsub("%.%w+$", ""),
+                    at = tonumber(t.at) or 0, by = t.by, source = source }
+            end
+        end
+    end
+    add(catalog.removed, "catalog")
+    add(laptop, "laptop")
+    table.sort(items, function(a, b) return a.at > b.at end)
+    return { items = items, url = conf.url }
 end
 
 --- Plantillas de dirección para los servicios más comunes.

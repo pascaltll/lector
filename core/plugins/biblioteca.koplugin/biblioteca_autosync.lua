@@ -11,6 +11,7 @@ local util = require("util")
 local Cloud = require("biblioteca_cloud")
 local Jobs = require("biblioteca_jobs")
 local Queue = require("biblioteca_queue")
+local Removed = require("biblioteca_removed")
 
 local Auto = {}
 local MIN_GAP = 60 -- segundos entre dos intentos, salvo al cerrar un documento
@@ -34,7 +35,15 @@ function Auto.books(store, section)
 end
 
 --- Guarda lo que dejó una sincronización: fichas de lo bajado y fecha.
+--- Clave de un libro de la biblioteca en la nube: «libros/a.epub» o «estudio/Materia/a.pdf».
+function Auto.key(store, it)
+    local file = it.path:match("([^/]+)$")
+    if store:isStudy() then return "estudio/" .. (it.subject or "General") .. "/" .. file end
+    return "libros/" .. file
+end
+
 function Auto.save(store, section, res)
+    Removed.save(store, res, section)
     if res.queue_ops then res.queued = Queue.receive(store, res.queue_ops) end
     for _, d in ipairs(res.down) do
         local m = d.meta or {}
@@ -56,7 +65,7 @@ function Auto.start(store, state, force)
     for _, section in ipairs({ "estudio", "libros" }) do
         local dir = store:downloadDir(section == "estudio" and "estudio" or "lectura")
         util.makePath(dir)
-        sections[#sections + 1] = { name = section, dir = dir, books = Auto.books(store, section),
+        sections[#sections + 1] = { name = section, dir = dir, books = Auto.books(store, section), rm = Removed.snapshot(store),
             queue = section == "estudio" and Queue.snapshot(store) or nil }
     end
     local device = Device.model or "Boox"
@@ -64,13 +73,13 @@ function Auto.start(store, state, force)
     state.auto_job = Jobs.run(function()
         local out = {}
         for _, s in ipairs(sections) do
-            out[s.name] = Cloud.sync(conf, s.dir, s.books, device, s.name, s.queue)
+            out[s.name] = Cloud.sync(conf, s.dir, s.books, device, s.name, s.queue, s.rm)
         end
         return out
     end, function(res, err)
         state.syncing, state.auto_job = false, nil
         local w = state.widget
-        local new_files, pages, marks, queued, failed = 0, 0, 0, 0, 0
+        local new_files, pages, marks, queued, failed, held = 0, 0, 0, 0, 0, 0
         if res then
             for _, s in ipairs(sections) do
                 local r = res[s.name]
@@ -80,6 +89,7 @@ function Auto.start(store, state, force)
                 marks = marks + (r.marks or 0)
                 queued = queued + (r.queued or 0)
                 failed = failed + #(r.failed or {})
+                held = held + #(r.removal and r.removal.held or {})
             end
         else
             logger.info("Biblioteca: sincronización automática no disponible:", err)
@@ -91,6 +101,10 @@ function Auto.start(store, state, force)
         if failed > 0 then
             UIManager:show(Notification:new{
                 text = string.format("No se pudieron sincronizar %d archivos; se reintentará", failed),
+            })
+        elseif held > 0 then
+            UIManager:show(Notification:new{
+                text = string.format("%d libros se quitaron en otro dispositivo. Revísalos en Ajustes › Nube › Papelera", held),
             })
         elseif new_files + pages + marks > 0 then
             UIManager:show(Notification:new{

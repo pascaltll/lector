@@ -201,8 +201,14 @@ function UI:libActions(it)
         buttons[#buttons + 1] = { { text = "Mover a otra materia…", callback = function()
             UIManager:close(dlg)
             self:chooseSubject(function(subject)
-                local _, err = self.store:moveToSubject(it.path, subject)
-                if err then UIManager:show(InfoMessage:new{ text = "No se pudo mover: " .. err }) end
+                local old_key = require("biblioteca_autosync").key(self.store, it)
+                local dest, err = self.store:moveToSubject(it.path, subject)
+                if err then
+                    UIManager:show(InfoMessage:new{ text = "No se pudo mover: " .. err })
+                elseif dest and dest ~= it.path and self.store:get("cloud") then
+                    -- mover es renombrar: el nombre viejo se oculta en la nube y el nuevo se sube
+                    require("biblioteca_removed").removeEverywhere(self.store, old_key)
+                end
                 self._lib = nil
                 self:refresh("ui")
             end, true)
@@ -215,19 +221,49 @@ function UI:libActions(it)
             self:chooseView(it.path)
         end } }
     end
-    buttons[#buttons + 1] = { { text = "Borrar del dispositivo", callback = function()
-        UIManager:close(dlg)
-        UIManager:show(ConfirmBox:new{
-            text = "¿Borrar «" .. it.title .. "»?\n\nSe elimina el archivo de " .. it.path:match("^(.*)/") .. ".",
-            ok_text = "Borrar",
-            ok_callback = function()
-                os.remove(it.path)
-                self.store:removeRecord(it.path)
-                self._lib = nil
-                self:refresh("ui")
-            end,
-        })
-    end } }
+    local function erase(also)
+        os.remove(it.path)
+        self.store:removeRecord(it.path)
+        if also then also() end
+        self._lib = nil
+        self:refresh("ui")
+    end
+    local Removed = require("biblioteca_removed")
+    local key = require("biblioteca_autosync").key(self.store, it)
+    local folder = it.path:match("^(.*)/")
+    if self.store:get("cloud") then
+        -- con nube hay dos formas de borrar y se explican: nada se pierde por error
+        buttons[#buttons + 1] = { { text = "Quitar de este dispositivo", callback = function()
+            UIManager:close(dlg)
+            UIManager:show(ConfirmBox:new{
+                text = "¿Quitar «" .. it.title .. "» de este dispositivo?\n\nSe elimina el archivo de " .. folder
+                    .. ". En la nube y en tus otros dispositivos sigue, y aquí no se volverá a bajar.",
+                ok_text = "Quitar",
+                ok_callback = function() erase(function() Removed.removeHere(self.store, key) end) end,
+            })
+        end } }
+        buttons[#buttons + 1] = { { text = "Borrar de todos", callback = function()
+            UIManager:close(dlg)
+            UIManager:show(ConfirmBox:new{
+                text = "¿Borrar «" .. it.title .. "» de todos tus dispositivos?\n\nSe quita de aquí y de los demás en su próxima"
+                    .. " sincronización. El archivo se conserva en la nube y puedes restaurarlo desde Ajustes › Nube › Papelera.",
+                ok_text = "Borrar de todos",
+                ok_callback = function()
+                    erase(function() Removed.removeEverywhere(self.store, key) end)
+                    require("biblioteca_autosync").start(self.store, self.st, true)
+                end,
+            })
+        end } }
+    else
+        buttons[#buttons + 1] = { { text = "Borrar del dispositivo", callback = function()
+            UIManager:close(dlg)
+            UIManager:show(ConfirmBox:new{
+                text = "¿Borrar «" .. it.title .. "»?\n\nSe elimina el archivo de " .. folder .. ".",
+                ok_text = "Borrar",
+                ok_callback = function() erase() end,
+            })
+        end } }
+    end
     buttons[#buttons + 1] = { { text = "Cerrar", callback = function() UIManager:close(dlg) end } }
     dlg = ButtonDialog:new{ title = it.title, buttons = buttons }
     UIManager:show(dlg)

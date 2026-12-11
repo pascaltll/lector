@@ -42,6 +42,44 @@ La escala no es un problema; los huecos son de diseño.
 6. **Fuera de casa.** Segunda dirección en los ajustes (nombre de Tailscale, `http://nombre-laptop:puerto`): primero se busca en la LAN, si no responde se usa esa. Tailscale cifra el tráfico; no se abre ningún puerto a internet.
 7. **Los catálogos OPDS (Komga, Kavita…) no se sincronizan** entre dispositivos por defecto: llevan credenciales.
 
+## Lápidas y papelera (diseño cerrado)
+
+**Principio:** nada destructivo viaja por el protocolo. El servidor de la laptop sigue sin aceptar `DELETE` ni `MOVE` (es una carpeta de tu vault). Borrar «de todos» es **escribir una lápida**; el archivo en la nube no se toca. La papelera es el conjunto de lápidas: restaurar = quitar la lápida, y el archivo vuelve a estar disponible al instante. Vaciarla de verdad se hace en la laptop, con la papelera de Obsidian.
+
+Cada lado escribe solo sus archivos (como el resto de la sincronización), así no hay dos escritores sobre lo mismo:
+
+| Dónde | Quién escribe | Contenido |
+|---|---|---|
+| `biblioteca.json` → `removed` | las Boox | `"libros/a.epub": { at, by }` |
+| `Biblioteca/quitados.json` | la laptop | `"libros/a.epub": { at }` (borrado o movido en Obsidian) |
+| ajustes de cada Boox | esa Boox | `applied` (lápidas ya atendidas), `skip` (quitados solo aquí), `pending` (operaciones sin enviar), `confirmed` |
+
+**Dos acciones en la Boox**
+- *Quitar de este dispositivo*: se borra el archivo local y la clave entra en `skip`. La nube y los demás no cambian; no se vuelve a bajar. Se deshace con «Volver a bajar».
+- *Borrar de todos*: se borra el archivo local y se anota una operación pendiente. En la siguiente sincronización, si el libro está en la nube, se escribe la lápida; si nunca llegó a subirse, no hay nada que ocultar y la operación se descarta.
+
+**Qué hace cada Boox al ver una lápida** (`Removed.plan`)
+| Situación | Resultado |
+|---|---|
+| Tengo el archivo y está en la nube (o la lápida viene de la laptop) | se borra el local |
+| Tengo el archivo y **no** hay copia en la nube | se conserva (nunca se pierde la única copia) |
+| Ya la atendí y el archivo vuelve a estar aquí (lo descargué otra vez) | cuenta como «volver a añadir»: se quita la lápida y se sube. No usa fechas del archivo, así que no depende de relojes |
+| No tengo el archivo | no se baja ni se sube |
+| Llegan más de 5 borrados en una sincronización (p. ej. un `git checkout` en el vault) | se retienen y la Boox avisa; no se borra nada hasta confirmarlo en la papelera |
+
+**Papelera de Obsidian (laptop):** al borrar un archivo de `Biblioteca/libros` o `Biblioteca/estudio` en Obsidian se escribe su lápida en `quitados.json` (y se quita si lo recuperas). Un renombrado es «lápida del nombre viejo»: la otra Boox baja el nuevo y quita el viejo. Las lápidas de la laptop no se pueden restaurar desde la Boox (el archivo ya está en la papelera de Obsidian); se recuperan allí.
+
+**Fuera de este diseño:** otros WebDAV (Yandex, Nextcloud) usan las lápidas de `biblioteca.json`; no tienen `quitados.json`.
+
+### Estado
+
+Hecho en la Boox: `biblioteca_removed.lua` (lógica pura), integración en `Cloud.sync`, acciones «Quitar de este dispositivo» / «Borrar de todos» (solo con nube vinculada; sin nube queda el borrado de siempre), mover de materia = renombrar, y la pantalla Ajustes › Nube › Papelera.
+Hecho en la laptop (`obsidian-lector`, `src/removed.js`): lápidas al borrar o renombrar en Obsidian y al recuperar. El servidor WebDAV no cambió.
+
+Pruebas: `tests/sync/correr.sh` (22 comprobaciones con dos Boox y la laptop: quitar aquí, borrar de todos, restaurar, volver a añadir, nunca subido, única copia, sin conexión, tope de borrados, lápida de la laptop) y `node test/removed.test.js` en el plugin.
+
+Sin verificar aún en dispositivos reales: la pantalla de la papelera en la Boox y el plugin nuevo en tu Obsidian (el `build` deja el resultado en `dist/`, no toca tu vault).
+
 ## Orden de trabajo
 
 1. Pruebas automáticas del algoritmo con el arnés (servidor WebDAV mínimo + `Cloud.sync` real) para cada hueco, antes de cambiarlo.
