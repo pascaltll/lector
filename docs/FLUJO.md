@@ -36,6 +36,12 @@ git checkout dev && git merge main
 La Boox avisa de la versión nueva (una vez al día, o en **Ajustes → La app →
 Actualizaciones**). La laptop debe estar con Obsidian abierto y en la misma Wi-Fi.
 
+## Si la Boox "congela" la app
+
+Onyx congela apps recién instaladas o cerradas a la fuerza (un copo de nieve en su
+icono). En la pantalla de Apps, mantén pulsado el icono de Lector y desactiva la
+congelación. Por ADB: `adb shell pm enable dev.boox.lector`.
+
 ## Órdenes
 
 | Orden                          | Qué hace                                         |
