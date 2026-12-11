@@ -23,6 +23,7 @@ local Http = require("biblioteca_http")
 local Lector = require("biblioteca_lector")
 local Position = require("biblioteca_position")
 local Annotations = require("biblioteca_annotations")
+local Marks = require("biblioteca_marks")
 
 local Cloud = {}
 
@@ -205,15 +206,18 @@ function Cloud.sync(conf, dir, local_books, device, section)
         end
     end
 
-    -- página donde te quedaste (solo con la laptop)
+    -- página donde te quedaste y subrayados (solo con la laptop)
     if conf.lector_id then
-        local laptop = {}
-        local lcode, _, lbody = dav(conf, "GET", root .. "/laptop.json")
-        if ok(lcode) then
-            local okj, data = pcall(rapidjson.decode, lbody)
-            if okj and type(data) == "table" then laptop = data end
+        local function fromLaptop(name)
+            local lcode, _, lbody = dav(conf, "GET", root .. "/" .. name)
+            if ok(lcode) then
+                local okj, data = pcall(rapidjson.decode, lbody)
+                if okj and type(data) == "table" then return data end
+            end
+            return {}
         end
-        result.positions = Position.run(catalog, laptop, section, local_books)
+        result.positions = Position.run(catalog, fromLaptop("laptop.json"), section, local_books)
+        result.marks = Marks.run(fromLaptop("marcas.json"), section, local_books)
         result.annotations = Annotations.run(catalog, section, local_books)
     end
 

@@ -9,7 +9,7 @@ local Annotations = {}
 function Annotations.convert(list)
     local out = {}
     for _, a in ipairs(list or {}) do
-        if a.drawer and type(a.page) == "number" and type(a.pboxes) == "table" and a.datetime then
+        if a.drawer and not a.lector_id and type(a.page) == "number" and type(a.pboxes) == "table" and a.datetime then
             local boxes = {}
             for _, b in ipairs(a.pboxes) do
                 boxes[#boxes + 1] = { x = b.x, y = b.y, w = b.w, h = b.h }

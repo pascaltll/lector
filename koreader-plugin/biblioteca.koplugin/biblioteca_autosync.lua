@@ -65,24 +65,25 @@ function Auto.start(store, state, force)
     end, function(res, err)
         state.syncing, state.auto_job = false, nil
         local w = state.widget
-        local new_files, pages = 0, 0
+        local new_files, pages, marks = 0, 0, 0
         if res then
             for _, s in ipairs(sections) do
                 local r = res[s.name]
                 Auto.save(store, s.name, r)
                 new_files = new_files + #r.down
                 pages = pages + (r.positions and r.positions.received or 0)
+                marks = marks + (r.marks or 0)
             end
         else
             logger.info("Biblioteca: sincronización automática no disponible:", err)
         end
-        if w and (new_files + pages > 0 or w.screen == "library") then
+        if w and (new_files + pages + marks > 0 or w.screen == "library") then
             w._lib = nil
             w:refresh("ui")
         end
-        if new_files + pages > 0 then
+        if new_files + pages + marks > 0 then
             UIManager:show(Notification:new{
-                text = string.format("De tu laptop: %d archivos nuevos, %d páginas al día", new_files, pages),
+                text = string.format("De tu laptop: %d archivos, %d páginas, %d subrayados", new_files, pages, marks),
             })
         end
     end)

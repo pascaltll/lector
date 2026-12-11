@@ -449,6 +449,9 @@ function UI:syncCloud()
                 if pos and pos.received + pos.sent > 0 then
                     text = text .. string.format(" · páginas: %d recibidas, %d enviadas", pos.received, pos.sent)
                 end
+                if (res.marks or 0) > 0 then
+                    text = text .. string.format(" · %d subrayados recibidos", res.marks)
+                end
                 if (res.annotations or 0) > 0 then
                     text = text .. string.format(" · %d subrayados enviados", res.annotations)
                 end
