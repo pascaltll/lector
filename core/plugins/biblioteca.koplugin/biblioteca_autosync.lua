@@ -35,7 +35,6 @@ function Auto.books(store, section)
     return books
 end
 
---- Guarda lo que dejó una sincronización: fichas de lo bajado y fecha.
 --- Clave de un libro de la biblioteca en la nube: «libros/a.epub» o «estudio/Materia/a.pdf».
 function Auto.key(store, it)
     local file = it.path:match("([^/]+)$")
@@ -43,6 +42,7 @@ function Auto.key(store, it)
     return "libros/" .. file
 end
 
+--- Guarda lo que dejó una sincronización: fichas de lo bajado y fecha.
 function Auto.save(store, section, res)
     Removed.save(store, res, section)
     Progress.save(store, res)

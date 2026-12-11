@@ -13,7 +13,7 @@ Estado de cada Boox (`rm`), que guarda el proceso principal y recibe una copia:
     confirmed { clave = true } borrados retenidos que el usuario ya aprobó
 Las claves son «libros/a.epub» o «estudio/Materia/a.pdf».
 
-Todo aquí es puro (sin red ni disco) y se prueba por separado.
+Casi todo aquí es puro (sin red ni disco) y se prueba por separado; solo `Removed.run` toca archivos.
 --]]
 local Removed = {}
 
@@ -131,6 +131,36 @@ function Removed.plan(tombs, here, remote, rm, section)
         end
     end
     return plan
+end
+
+--- Un paso completo de la sincronización: atiende las operaciones pendientes, decide y borra
+-- los archivos locales que otro dispositivo (o la laptop) quitó. Modifica `catalog.removed`.
+-- `local_books` = { {name, path}… }; `remote` = { nombre = tamaño }; `laptop` = quitados.json.
+-- Devuelve el plan (ver Removed.plan), los nombres ya borrados `gone` y lo que hay que guardar
+-- en esta Boox (`removal`, para Removed.save). Es lo único de este módulo que toca el disco.
+function Removed.run(rm, catalog, section, local_books, remote, device, laptop)
+    local ops = Removed.applyOps(rm, catalog, section, remote, device, laptop)
+    local present, paths = {}, {}
+    for _, b in ipairs(local_books) do present[b.name] = true; paths[b.name] = b.path end
+    local plan = Removed.plan(Removed.tombstones(catalog, laptop, section), present, remote, empty(rm), section)
+
+    local prefix = section .. "/"
+    local gone, deleted = {}, {}
+    for _, name in ipairs(plan.delete) do
+        if os.remove(paths[name]) then
+            gone[name] = true
+            deleted[#deleted + 1] = paths[name]
+        else
+            plan.applied[prefix .. name] = nil -- no se pudo borrar: se reintenta
+        end
+    end
+    for _, name in ipairs(plan.readd) do catalog.removed[prefix .. name] = nil end
+
+    local applied, forget = ops.applied, ops.forget
+    for key, at in pairs(plan.applied) do applied[key] = at end
+    for _, key in ipairs(plan.forget) do forget[#forget + 1] = key end
+    return plan, gone, { done = ops.done, applied = applied, forget = forget, unskip = plan.unskip,
+        deleted = deleted, held = plan.hold, readded = plan.readd, unrestorable = ops.unrestorable }
 end
 
 ---------------------------------------------------------------- estado en la Boox

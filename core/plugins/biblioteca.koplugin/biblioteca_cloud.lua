@@ -93,140 +93,136 @@ function Cloud.test(conf)
     return { books = n }
 end
 
+--- Los archivos que hay en la nube en una sección: { nombre = tamaño }.
+-- En «estudio» están dentro de cada materia y el nombre va como «Materia/archivo.pdf».
+local function listRemote(conf, base, section)
+    local files, folders = list(conf, base)
+    if section == "libros" then return files end
+    local remote = {}
+    for _, folder in ipairs(folders) do
+        for name, size in pairs((list(conf, base .. "/" .. Http.enc(folder)))) do
+            remote[folder .. "/" .. name] = size
+        end
+    end
+    return remote
+end
+
+--- Sube lo que solo está en la Boox y apunta sus datos en las fichas. Un archivo que falla no
+-- detiene a los demás: se cuenta y se reintenta la próxima vez.
+local function uploadLocal(ctx, local_books)
+    local made = {}
+    for _, b in ipairs(local_books) do
+        if not ctx.gone[b.name] then
+            if not ctx.remote[b.name] and not ctx.plan.skipUp[b.name] then
+                local folder = b.name:match("^(.+)/[^/]+$")
+                if folder and not made[folder] then mkcol(ctx.conf, ctx.url(folder)); made[folder] = true end
+                local sent, err = pcall(put, ctx.conf, ctx.url(b.name), b.path)
+                if sent then
+                    ctx.result.up[#ctx.result.up + 1] = b.name
+                else
+                    ctx.result.failed[#ctx.result.failed + 1] = { name = b.name, error = tostring(err) }
+                end
+            end
+            local entry = ctx.books[b.name] or {}
+            for k, v in pairs(b.meta) do
+                -- el progreso tiene su propia regla (biblioteca_progress)
+                if v ~= nil and k ~= "progress" and k ~= "status" and k ~= "read_at" then entry[k] = v end
+            end
+            ctx.books[b.name] = entry
+        end
+    end
+end
+
+--- Baja lo que solo está en la nube.
+local function downloadRemote(ctx, dir, here)
+    for name in pairs(ctx.remote) do
+        if not here[name] and not ctx.plan.skipDown[name] and name:match("%.%w+$") then
+            local path = dir .. "/" .. name
+            local folder = path:match("^(.+)/[^/]+$")
+            if folder then lfs.mkdir(folder) end
+            local got, err = pcall(get, ctx.conf, ctx.url(name), path)
+            if got then
+                ctx.result.down[#ctx.result.down + 1] = { path = path, meta = ctx.books[name] or {} }
+            else
+                ctx.result.failed[#ctx.result.failed + 1] = { name = name, error = tostring(err) }
+            end
+        end
+    end
+end
+
+--- Lo que solo existe con la laptop vinculada: PDF reconocidos, página donde te quedaste,
+-- subrayados y la lista «Por leer».
+local function laptopSteps(ctx, catalog, root, section, local_books, queue)
+    local conf, result = ctx.conf, ctx.result
+    local function fromLaptop(name) return readJson(conf, name) end
+    result.updated = replaceChanged(conf, root, catalog, fromLaptop("versiones.json"), section, local_books, result.down)
+    result.positions = Position.run(catalog, fromLaptop("laptop.json"), section, local_books)
+    Neo.run(local_books) -- antes: así se envían con los demás
+    result.marks = Marks.run(catalog, fromLaptop("marcas.json"), fromLaptop("borrados.json"), section, local_books)
+    result.annotations = Annotations.run(catalog, section, local_books)
+    if section == "estudio" and queue then
+        local ops = fromLaptop("porleer.json").ops
+        ops = type(ops) == "table" and ops or {}
+        local list, done = Queue.apply(queue.list, ops, queue.applied)
+        catalog.queue = Queue.publish(list)
+        catalog.queue_applied = done
+        result.queue_ops = ops
+    end
+end
+
 --- Sincroniza. `local_books`: lista de { name, path, size, meta } de la Boox.
 -- `section`: "libros" (Lectura, carpeta plana) o "estudio" (una subcarpeta por materia;
 -- los nombres van como "Materia/archivo.pdf").
--- `rm`: estado de lápidas de esta Boox (ver biblioteca_removed). `result.removal` lo devuelve actualizado.
--- Devuelve { up = {...nombres}, down = { {path, meta}... }, total = n }.
+-- `rm`: estado de lápidas de esta Boox (ver biblioteca_removed); `prog`: el del progreso
+-- (biblioteca_progress). `result.removal` y `result.progress` lo devuelven actualizado.
+-- Devuelve { up = {...nombres}, down = { {path, meta}... }, failed = {...}, total = n }.
 function Cloud.sync(conf, dir, local_books, device, section, queue, rm, prog)
     locate(conf)
     section = section or "libros"
-    local key = section == "libros" and "books" or "study"
     local root = joinUrl(conf.url, "Biblioteca")
     local base = root .. "/" .. section
     mkcol(conf, root)
     mkcol(conf, base)
 
-    -- catálogo remoto
-    -- (se guarda al final con fusión: si otro escribió mientras tanto, no se pisa)
+    -- el catálogo se guarda al final con fusión: si otro escribió mientras tanto, no se pisa
     local read = Catalog.read(conf)
     local catalog = read.found and read.data or { version = 1 }
     local before = Catalog.copy(catalog)
-    if type(catalog[key]) ~= "table" then catalog[key] = {} end
-    local books = catalog[key]
+    local field = section == "libros" and "books" or "study"
+    if type(catalog[field]) ~= "table" then catalog[field] = {} end
 
-    local remote, folders = list(conf, base)
-    if section ~= "libros" then
-        -- estudio: los archivos están dentro de cada materia
-        remote = {}
-        for _, folder in ipairs(folders) do
-            for name, size in pairs((list(conf, base .. "/" .. Http.enc(folder)))) do
-                remote[folder .. "/" .. name] = size
-            end
-        end
-    end
-    local function remoteUrl(rel)
+    local ctx = { conf = conf, books = catalog[field], remote = listRemote(conf, base, section),
+        result = { up = {}, down = {}, failed = {} } }
+    ctx.url = function(rel)
         local parts = {}
         for seg in rel:gmatch("[^/]+") do parts[#parts + 1] = Http.enc(seg) end
         return base .. "/" .. table.concat(parts, "/")
     end
-    local made = {}
-    local result = { up = {}, down = {}, failed = {} }
-    local here = {}
 
     -- lápidas: lo que se borró «de todos» no se sube, no se baja y se quita de aquí
     local quitados = conf.lector_id and readJson(conf, "quitados.json") or {}
-    local ops = Removed.applyOps(rm, catalog, section, remote, device, quitados)
-    local present, paths = {}, {}
-    for _, b in ipairs(local_books) do present[b.name] = true; paths[b.name] = b.path end
-    local tombs = Removed.tombstones(catalog, quitados, section)
-    local plan = Removed.plan(tombs, present, remote, Removed.empty(rm), section)
-    local gone = {}
-    for _, name in ipairs(plan.delete) do
-        if os.remove(paths[name]) then gone[name] = paths[name] end
-    end
-    for _, name in ipairs(plan.readd) do catalog.removed[section .. "/" .. name] = nil end
-    local applied = ops.applied
-    for key, at in pairs(plan.applied) do applied[key] = at end
-    for _, name in ipairs(plan.delete) do
-        if not gone[name] then applied[section .. "/" .. name] = nil end -- no se pudo borrar: se reintenta
-    end
-    result.removal = { done = ops.done, applied = applied, forget = ops.forget, unskip = plan.unskip,
-        deleted = {}, held = plan.hold, readded = plan.readd, unrestorable = ops.unrestorable }
-    for _, path in pairs(gone) do result.removal.deleted[#result.removal.deleted + 1] = path end
-    for _, key in ipairs(plan.forget) do result.removal.forget[#result.removal.forget + 1] = key end
+    ctx.plan, ctx.gone, ctx.result.removal = Removed.run(rm, catalog, section, local_books, ctx.remote, device, quitados)
 
-    -- subir lo que solo está en la Boox
+    uploadLocal(ctx, local_books)
+    -- progreso: gana lo leído más recientemente; lo que otro leyó después queda como oferta
+    local alive, here = {}, {}
     for _, b in ipairs(local_books) do
         here[b.name] = true
-        if gone[b.name] then goto continue end
-        if not remote[b.name] and not plan.skipUp[b.name] then
-            local folder = b.name:match("^(.+)/[^/]+$")
-            if folder and not made[folder] then mkcol(conf, remoteUrl(folder)); made[folder] = true end
-            -- un archivo que falla no detiene a los demás: se cuenta y se reintenta la próxima vez
-            local sent, err = pcall(put, conf, remoteUrl(b.name), b.path)
-            if sent then
-                result.up[#result.up + 1] = b.name
-            else
-                result.failed[#result.failed + 1] = { name = b.name, error = tostring(err) }
-            end
-        end
-        local entry = books[b.name] or {}
-        for k, v in pairs(b.meta) do
-            -- el progreso tiene su propia regla (biblioteca_progress)
-            if v ~= nil and k ~= "progress" and k ~= "status" and k ~= "read_at" then entry[k] = v end
-        end
-        books[b.name] = entry
-        ::continue::
+        if not ctx.gone[b.name] then alive[#alive + 1] = b end
     end
-    -- progreso: gana lo leído más recientemente; lo que otro leyó después queda como oferta
-    local alive = {}
-    for _, b in ipairs(local_books) do
-        if not gone[b.name] then alive[#alive + 1] = b end
-    end
-    result.progress = Progress.run(prog or { state = {} }, alive, books, section, device)
+    ctx.result.progress = Progress.run(prog or { state = {} }, alive, ctx.books, section, device)
+    downloadRemote(ctx, dir, here)
 
-    -- bajar lo que solo está en la nube
-    for name in pairs(remote) do
-        if not here[name] and not plan.skipDown[name] and name:match("%.%w+$") then
-            local path = dir .. "/" .. name
-            local folder = path:match("^(.+)/[^/]+$")
-            if folder then lfs.mkdir(folder) end
-            local got, err = pcall(get, conf, remoteUrl(name), path)
-            if got then
-                result.down[#result.down + 1] = { path = path, meta = books[name] or {} }
-            else
-                result.failed[#result.failed + 1] = { name = name, error = tostring(err) }
-            end
-        end
-    end
-
-    -- página donde te quedaste y subrayados (solo con la laptop)
-    if conf.lector_id then
-        local function fromLaptop(name) return readJson(conf, name) end
-        result.updated = replaceChanged(conf, root, catalog, fromLaptop("versiones.json"), section, local_books, result.down)
-        result.positions = Position.run(catalog, fromLaptop("laptop.json"), section, local_books)
-        Neo.run(local_books) -- antes: así se envían con los demás
-        result.marks = Marks.run(catalog, fromLaptop("marcas.json"), fromLaptop("borrados.json"), section, local_books)
-        result.annotations = Annotations.run(catalog, section, local_books)
-        if section == "estudio" and queue then
-            local ops = fromLaptop("porleer.json").ops
-            ops = type(ops) == "table" and ops or {}
-            local list, done = Queue.apply(queue.list, ops, queue.applied)
-            catalog.queue = Queue.publish(list)
-            catalog.queue_applied = done
-            result.queue_ops = ops
-        end
-    end
+    if conf.lector_id then laptopSteps(ctx, catalog, root, section, local_books, queue) end
 
     catalog.updated = os.time()
     catalog.updated_by = device
     Catalog.commit(conf, before, catalog, read.etag)
 
     local total = 0
-    for _ in pairs(remote) do total = total + 1 end
-    result.total = total + #result.up
-    return result
+    for _ in pairs(ctx.remote) do total = total + 1 end
+    ctx.result.total = total + #ctx.result.up
+    return ctx.result
 end
 
 ---------------------------------------------------- un solo documento (mientras se lee)
