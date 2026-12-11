@@ -24,6 +24,7 @@ local Eink = require("biblioteca_eink")
 require("biblioteca_options") -- ajustes avanzados de página y texto
 local Auto = require("biblioteca_autosync")
 local Marks = require("biblioteca_marks")
+local Live = require("biblioteca_live")
 local _ = require("gettext")
 
 -- KOReader crea una instancia del plugin en el explorador y otra en cada
@@ -184,6 +185,8 @@ end
 -- Recién abierto un documento de Estudio: si es una presentación (páginas
 -- horizontales), mostrar la página entera en vez de ajustar al ancho.
 function Biblioteca:onReaderReady()
+    if self.live then self.live:stop() end
+    self.live = Live.new(self.ui, store)
     if state.opening_msg then UIManager:close(state.opening_msg); state.opening_msg = nil end
     -- Con un libro abierto (desde Biblioteca o desde fuera) la ventana sobra debajo.
     state.close_ui_on_open = nil
@@ -329,7 +332,17 @@ function Biblioteca:chooseModeHere()
 end
 
 -- KOReader ya estaba abierto y el lanzador lo trae al frente.
+-- Subrayar, borrar o cambiar una nota: enviarlo enseguida.
+function Biblioteca:onAnnotationsModified()
+    if self.live then self.live:changed() end
+end
+
+function Biblioteca:onSuspend()
+    if self.live then self.live:pause() end
+end
+
 function Biblioteca:onResume()
+    if self.live then self.live:schedule(5) end -- la Wi-Fi tarda en volver
     if state.neo_open then -- de vuelta del lector de Boox: poner al día el progreso
         state.neo_open = nil
         UIManager:scheduleIn(0.6, function()
@@ -420,6 +433,7 @@ end
 
 function Biblioteca:onCloseDocument()
     state.doc_closed = true
+    if self.live then self.live:stop(); self.live = nil end
     if state.user_refresh ~= nil then
         UIManager.FULL_REFRESH_COUNT = state.user_refresh
         state.user_refresh, state.refresh_kind = nil, nil

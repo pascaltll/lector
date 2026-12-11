@@ -236,6 +236,44 @@ function Cloud.sync(conf, dir, local_books, device, section)
     return result
 end
 
+---------------------------------------------------- un solo documento (mientras se lee)
+local function readJson(conf, name)
+    local code, _, body = dav(conf, "GET", joinUrl(conf.url, "Biblioteca") .. "/" .. name)
+    if ok(code) then
+        local okj, data = pcall(rapidjson.decode, body)
+        if okj and type(data) == "table" then return data end
+    end
+    return {}
+end
+
+--- Los subrayados y borrados de la laptop. Usa la última dirección conocida y, si
+-- no contesta, la busca en la red.
+function Cloud.fetchMarks(conf)
+    local okm, marks = pcall(readJson, conf, "marcas.json")
+    if not okm then
+        locate(conf)
+        marks = readJson(conf, "marcas.json")
+    end
+    return { url = conf.url, marks = marks, erased = readJson(conf, "borrados.json") }
+end
+
+--- Guarda en el catálogo los subrayados de un documento.
+function Cloud.pushMarks(conf, key, annotations, deleted)
+    local catalog = readJson(conf, "biblioteca.json")
+    if not catalog.version then error("no se pudo leer el catálogo", 0) end
+    if type(catalog.annotations) ~= "table" then catalog.annotations = {} end
+    if type(catalog.deleted) ~= "table" then catalog.deleted = {} end
+    catalog.annotations[key] = #annotations > 0 and annotations or nil
+    catalog.deleted[key] = (#deleted.ids + #deleted.boox > 0) and deleted or nil
+    local json = rapidjson.encode(catalog, { pretty = true, sort_keys = true })
+    local code = dav(conf, "PUT", joinUrl(conf.url, "Biblioteca") .. "/biblioteca.json", {
+        headers = { ["Content-Type"] = "application/json", ["Content-Length"] = #json },
+        source = ltn12.source.string(json),
+    })
+    if not ok(code) then error("no se pudo guardar el catálogo (" .. code .. ")", 0) end
+    return { sent = true }
+end
+
 --- Plantillas de dirección para los servicios más comunes.
 Cloud.PRESETS = {
     { "Yandex Disk", "https://webdav.yandex.ru", "Usuario de Yandex y una contraseña de aplicación (id.yandex.ru → Seguridad)." },

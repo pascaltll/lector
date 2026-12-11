@@ -159,20 +159,31 @@ function Marks.install(document)
     end
 end
 
+local function stateFile()
+    return require("datastorage"):getSettingsDir() .. "/biblioteca_marcas.json"
+end
+
+function Marks.loadStates()
+    local f = io.open(stateFile(), "r")
+    if not f then return {} end
+    local ok, data = pcall(require("rapidjson").decode, f:read("*a"))
+    f:close()
+    return ok and type(data) == "table" and data or {}
+end
+
+function Marks.saveStates(states)
+    local out = io.open(stateFile(), "w")
+    if out then
+        out:write(require("rapidjson").encode(states))
+        out:close()
+    end
+end
+
 --- `marks` y `erased` vienen de la laptop, por documento. Lo borrado aquí se anota en
 -- `catalog.deleted`. Devuelve cuántos subrayados cambiaron en la Boox.
 function Marks.run(catalog, marks, erased, section, local_books)
     local DocSettings = require("docsettings")
-    local DataStorage = require("datastorage")
-    local rapidjson = require("rapidjson")
-    local state_file = DataStorage:getSettingsDir() .. "/biblioteca_marcas.json"
-    local states = {}
-    local f = io.open(state_file, "r")
-    if f then
-        local ok, data = pcall(rapidjson.decode, f:read("*a"))
-        if ok and type(data) == "table" then states = data end
-        f:close()
-    end
+    local states = Marks.loadStates()
     if type(catalog.deleted) ~= "table" then catalog.deleted = {} end
 
     local total = 0
@@ -197,11 +208,7 @@ function Marks.run(catalog, marks, erased, section, local_books)
         end
     end
 
-    local out = io.open(state_file, "w")
-    if out then
-        out:write(rapidjson.encode(states))
-        out:close()
-    end
+    Marks.saveStates(states)
     return total
 end
 
