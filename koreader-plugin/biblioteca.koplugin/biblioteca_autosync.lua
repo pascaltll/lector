@@ -75,7 +75,7 @@ function Auto.start(store, state, force)
             for _, s in ipairs(sections) do
                 local r = res[s.name]
                 Auto.save(store, s.name, r)
-                new_files = new_files + #r.down
+                new_files = new_files + #r.down + (r.updated or 0)
                 pages = pages + (r.positions and r.positions.received or 0)
                 marks = marks + (r.marks or 0)
                 queued = queued + (r.queued or 0)

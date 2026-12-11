@@ -2,7 +2,7 @@
 # Captura de pantalla de la Boox -> .shots/NOMBRE.jpg   Uso: ./shot.sh nombre [tap X Y]...
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
-S="192.168.100.59:$(cat .boox_port)"
+S="${BOOX_IP:-192.168.100.45}:$(cat .boox_port)"
 name=${1:-shot}; shift || true
 while [[ $# -ge 3 && $1 == tap ]]; do adb -s "$S" shell input tap "$2" "$3"; sleep 2.5; shift 3; done
 # a veces la captura llega cortada por wifi: reintentar

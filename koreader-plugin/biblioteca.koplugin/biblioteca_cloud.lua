@@ -24,6 +24,7 @@ local Lector = require("biblioteca_lector")
 local Position = require("biblioteca_position")
 local Annotations = require("biblioteca_annotations")
 local Marks = require("biblioteca_marks")
+local Neo = require("biblioteca_neo")
 local Queue = require("biblioteca_queue")
 
 local Cloud = {}
@@ -118,6 +119,39 @@ local function get(conf, url, path)
         error("no se pudo bajar " .. path:match("[^/]+$") .. " (" .. code .. ")", 0)
     end
     os.rename(path .. ".part", path)
+end
+
+-- PDF que cambiaron en la laptop (p. ej. tras reconocer su texto): se reemplaza el
+-- de aquí. Los subrayados de KOReader viven aparte y no se tocan.
+local function replaceChanged(conf, root, catalog, versions, section, local_books, downloaded)
+    if type(catalog.versions_applied) ~= "table" then catalog.versions_applied = {} end
+    local applied, count = catalog.versions_applied, 0
+    for _, b in ipairs(local_books) do
+        local key = section .. "/" .. b.name
+        local v = versions[key]
+        if type(v) == "table" and v.id and applied[key] ~= v.id then
+            local url = root .. "/versiones"
+            for seg in key:gmatch("[^/]+") do url = url .. "/" .. Http.enc(seg) end
+            local tmp = b.path .. ".nuevo"
+            -- si algo falla se queda el archivo de antes y se reintenta otra vez
+            if pcall(get, conf, url, tmp) and lfs.attributes(tmp, "size") == v.size and os.rename(tmp, b.path) then
+                applied[key] = v.id
+                count = count + 1
+            else
+                os.remove(tmp)
+            end
+        end
+    end
+    -- lo que se acaba de bajar ya es la versión nueva
+    for _, d in ipairs(downloaded) do
+        for key, v in pairs(versions) do
+            if type(v) == "table" and key:sub(1, #section + 1) == section .. "/"
+               and d.path:sub(-(#key - #section)) == key:sub(#section + 1) then
+                applied[key] = v.id
+            end
+        end
+    end
+    return count
 end
 
 --- Comprueba la conexión (y crea las carpetas). Devuelve cuántos libros hay en la nube.
@@ -217,7 +251,9 @@ function Cloud.sync(conf, dir, local_books, device, section, queue)
             end
             return {}
         end
+        result.updated = replaceChanged(conf, root, catalog, fromLaptop("versiones.json"), section, local_books, result.down)
         result.positions = Position.run(catalog, fromLaptop("laptop.json"), section, local_books)
+        result.neo = Neo.run(local_books) -- antes: así se envían con los demás
         result.marks = Marks.run(catalog, fromLaptop("marcas.json"), fromLaptop("borrados.json"), section, local_books)
         result.annotations = Annotations.run(catalog, section, local_books)
         if section == "estudio" and queue then
@@ -263,16 +299,20 @@ function Cloud.fetchMarks(conf)
         locate(conf)
         marks = readJson(conf, "marcas.json")
     end
-    return { url = conf.url, marks = marks, erased = readJson(conf, "borrados.json") }
+    return { url = conf.url, marks = marks, erased = readJson(conf, "borrados.json"),
+        books = readJson(conf, "marcas-libros.json") }
 end
 
---- Guarda en el catálogo los subrayados de un documento.
-function Cloud.pushMarks(conf, key, annotations, deleted)
+--- Guarda en el catálogo los subrayados de un documento. `field` es
+-- "annotations" (PDF) o "epub_marks" (libros sin páginas fijas).
+function Cloud.pushMarks(conf, key, annotations, deleted, field)
+    field = field or "annotations"
     local catalog = readJson(conf, "biblioteca.json")
     if not catalog.version then error("no se pudo leer el catálogo", 0) end
-    if type(catalog.annotations) ~= "table" then catalog.annotations = {} end
+    if type(catalog[field]) ~= "table" then catalog[field] = {} end
     if type(catalog.deleted) ~= "table" then catalog.deleted = {} end
-    catalog.annotations[key] = #annotations > 0 and annotations or nil
+    -- en los libros, la lista vacía también se guarda: dice que ya no hay ninguno
+    catalog[field][key] = (#annotations > 0 or field == "epub_marks") and annotations or nil
     catalog.deleted[key] = (#deleted.ids + #deleted.boox > 0) and deleted or nil
     local json = rapidjson.encode(catalog, { pretty = true, sort_keys = true })
     local code = dav(conf, "PUT", joinUrl(conf.url, "Biblioteca") .. "/biblioteca.json", {

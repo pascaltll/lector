@@ -73,6 +73,7 @@ class LeerActivity : Activity() {
 
     /** {"ruta": {"p": página, "n": páginas, "t": último acceso en ms}} de los libros abiertos en NeoReader. */
     private fun guardarProgreso() {
+        MarcasNeo.guardar(this)
         try {
             val out = JSONObject()
             contentResolver.query(

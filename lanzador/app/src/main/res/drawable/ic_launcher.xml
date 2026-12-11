@@ -1,23 +1,13 @@
-<!-- Libro abierto + lupa, al estilo de los iconos de sistema de Boox (NeoBrowser, Diccionario):
-     fondo blanco sin marco propio (Boox ya dibuja el marco redondeado), contorno negro grueso
-     y un único color sólido (el azul del modo Estudio). -->
+<!-- Comillas blancas sobre negro, a juego con la pantalla de reposo ("de tus subrayados").
+     Sin marco propio: Boox ya dibuja el marco redondeado. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF" android:pathData="M0,0 H108 V108 H0 Z"/>
-    <!-- páginas -->
-    <path android:fillColor="#FFFFFF" android:strokeColor="#000000" android:strokeWidth="5" android:strokeLineJoin="round"
-        android:pathData="M54,33 Q41,27 26,30 V74 Q41,71 54,77 Z"/>
-    <path android:fillColor="#FFFFFF" android:strokeColor="#000000" android:strokeWidth="5" android:strokeLineJoin="round"
-        android:pathData="M54,33 Q67,27 82,30 V74 Q67,71 54,77 Z"/>
-    <!-- texto -->
-    <path android:strokeColor="#000000" android:strokeWidth="3.5" android:strokeLineCap="round"
-        android:pathData="M32,42 Q39,40 47,42 M32,51 Q39,49 47,51 M32,60 Q39,58 47,60 M61,42 Q68,40 75,42"/>
-    <!-- lupa -->
-    <path android:strokeColor="#000000" android:strokeWidth="8" android:strokeLineCap="round"
-        android:pathData="M79,73 L88,82"/>
-    <path android:fillColor="#2F6FDE" android:strokeColor="#000000" android:strokeWidth="5"
-        android:pathData="M60,63 A11,11 0 1 0 82,63 A11,11 0 1 0 60,63 Z"/>
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="3" android:strokeLineCap="round"
-        android:pathData="M65,60 A6,6 0 0 1 70,56"/>
+    <path android:fillColor="#000000" android:pathData="M0,0 H108 V108 H0 Z"/>
+    <!-- primera comilla: gota y cola -->
+    <path android:fillColor="#FFFFFF" android:pathData="M24,64 A13,13 0 1 0 50,64 A13,13 0 1 0 24,64 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M24,64 C24,46 34,34 48,30 L50,37 C40,41 35,47 35,53 Z"/>
+    <!-- segunda -->
+    <path android:fillColor="#FFFFFF" android:pathData="M59,64 A13,13 0 1 0 85,64 A13,13 0 1 0 59,64 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M59,64 C59,46 69,34 83,30 L85,37 C75,41 70,47 70,53 Z"/>
 </vector>

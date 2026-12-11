@@ -4,7 +4,6 @@ Ajustes (lectura, pantalla, KOReader, fuentes, idioma) y la nube.
 Añade sus métodos a la ventana de Biblioteca (biblioteca_ui).
 --]]
 local Dialogs = require("biblioteca_dialogs")
-local Rotation = require("biblioteca_rotation")
 local Eink = require("biblioteca_eink")
 local ButtonDialog, ConfirmBox = Dialogs.Sheet, Dialogs.Confirm -- con nuestro estilo
 local Device = require("device")
@@ -47,16 +46,25 @@ function UI:page_settings(bodyH)
                 function() self:chooseView() end } or false,
             { "Libros escaneados", Reading.byId[self.store:get("scan_view", "escaneado")].name .. " · se abren en KOReader",
                 function() self:chooseView(nil, true) end },
-            { "Pantalla al leer (KOReader)", self.store:get("screen_auto", true)
+            { "Pantalla al leer (KOReader)", self.store:get("screen_every")
+                and ("Se limpia cada " .. (self.store:get("screen_every") == 1 and "página" or (self.store:get("screen_every") .. " páginas")))
+                or self.store:get("screen_auto", true)
                 and "Automática: limpia más a menudo escaneados y slides, menos las novelas"
                 or "La de KOReader, igual para todo", function() self:chooseScreen() end },
-            { "Giro de pantalla", Rotation.current(self.store).name,
-                function() self:chooseRotation() end },
             { "Pantalla en Biblioteca", (function()
                 for _, l in ipairs(Eink.LEVELS) do if l.id == Eink.level() then return l.name .. " · " .. l.desc end end
             end)(), function() self:chooseEink() end },
             { "Modo de pantalla de Boox", "Regal, HD o Velocidad: cómo elegirlo para cada lector",
                 function() self:einkGuide() end },
+        } },
+        { "A TU GUSTO", {
+            { "Botones laterales", (self.store:get("buttons_invert", false) and "Arriba avanza, abajo retrocede"
+                or "Abajo avanza, arriba retrocede") .. " · mantener: " .. (self.store:get("buttons_hold", false)
+                and "menú y limpiar" or "lo decide la Boox"), function() self:chooseButtons() end },
+            { "Barra de abajo", "Elige qué ves mientras lees", function() self:chooseFooter() end },
+            { "Pantalla de reposo", ({ frase = "Uno de tus subrayados, distinto cada vez",
+                portada = "La portada de tu libro", ninguna = "La que tengas en la Boox" })[
+                require("biblioteca_sleep").style(self.store)], function() self:chooseSleep() end },
         } },
         { "KOREADER", {
             { "Panel de lectura", self.store:get("reading_panel", true)
@@ -189,9 +197,78 @@ function UI:chooseView(path, for_scans)
     UIManager:show(dlg)
 end
 
+function UI:chooseButtons()
+    local dlg
+    local inverted, holds = self.store:get("buttons_invert", false), self.store:get("buttons_hold", false)
+    local function pick(key, value)
+        return function()
+            UIManager:close(dlg)
+            self.store:set(key, value)
+            self:chooseButtons()
+        end
+    end
+    local function mark(on) return on and "●  " or "○  " end
+    dlg = ButtonDialog:new{
+        title = "Botones laterales\n\nUn toque pasa página. Mantenerlos pulsados lo decide la Boox, "
+            .. "salvo que elijas lo contrario.",
+        buttons = {
+            { { text = mark(not inverted) .. "Abajo avanza", callback = pick("buttons_invert", false) } },
+            { { text = mark(inverted) .. "Arriba avanza", callback = pick("buttons_invert", true) } },
+            { { text = mark(not holds) .. "Mantener: lo que diga la Boox", callback = pick("buttons_hold", false) } },
+            { { text = mark(holds) .. "Mantener: abajo menú, arriba limpiar", callback = pick("buttons_hold", true) } },
+            { { text = "Listo", callback = function() UIManager:close(dlg); self:refresh("ui") end } },
+        },
+    }
+    UIManager:show(dlg)
+end
+
+function UI:chooseSleep()
+    local Sleep = require("biblioteca_sleep")
+    local current = Sleep.style(self.store)
+    local dlg
+    local rows = {}
+    for _, o in ipairs({ { "frase", "Una frase que subrayaste" }, { "portada", "La portada del libro" },
+        { "ninguna", "La que tenga la Boox" } }) do
+        rows[#rows + 1] = { { text = o[2] .. (current == o[1] and "  ✓" or ""), callback = function()
+            UIManager:close(dlg)
+            self.store:set("sleep_style", o[1])
+            Sleep.apply(o[1])
+            Sleep.refresh(self.plugin.ui, self.store)
+            self:refresh("ui")
+        end } }
+    end
+    rows[#rows + 1] = { { text = "Cancelar", callback = function() UIManager:close(dlg) end } }
+    dlg = ButtonDialog:new{
+        title = "Pantalla de reposo\n\nLa imagen se guarda en Screensaver/portada.png. Elígela una vez en los "
+            .. "ajustes de pantalla de reposo de la Boox.",
+        buttons = rows,
+    }
+    UIManager:show(dlg)
+end
+
+function UI:chooseFooter()
+    local Footer = require("biblioteca_footer")
+    local dlg
+    local chosen = self.store:get("footer_items") or {}
+    local rows = {}
+    for _, item in ipairs(Footer.ITEMS) do
+        local on = Footer.shows(chosen, item[1])
+        rows[#rows + 1] = { { text = (on and "●  " or "○  ") .. item[2], callback = function()
+            UIManager:close(dlg)
+            chosen[item[1]] = not on
+            self.store:set("footer_items", chosen)
+            self:chooseFooter()
+        end } }
+    end
+    rows[#rows + 1] = { { text = "Listo", callback = function() UIManager:close(dlg) end } }
+    dlg = ButtonDialog:new{ title = "Barra de abajo\n\nToca para mostrar u ocultar cada cosa.", buttons = rows }
+    UIManager:show(dlg)
+end
+
 function UI:chooseScreen()
     local dlg
-    local auto = self.store:get("screen_auto", true)
+    local every = self.store:get("screen_every")
+    local auto = not every and self.store:get("screen_auto", true)
     local lines = {}
     for _, r in ipairs(self.plugin.REFRESH or {}) do
         lines[#lines + 1] = "• " .. r.name .. ": cada " .. (r.every == 1 and "página" or (r.every .. " páginas"))
@@ -202,10 +279,19 @@ function UI:chooseScreen()
             .. table.concat(lines, "\n") .. "\n\nDesde el panel de lectura también puedes «Limpiar pantalla» cuando quieras.",
         buttons = {
             { { text = "Automática según el documento" .. (auto and "  ✓" or ""), callback = function()
-                UIManager:close(dlg); self.store:set("screen_auto", true); self:refresh("ui")
+                UIManager:close(dlg); self.store:set("screen_every", nil); self.store:set("screen_auto", true); self:refresh("ui")
             end } },
-            { { text = "La de KOReader (igual para todo)" .. (auto and "" or "  ✓"), callback = function()
-                UIManager:close(dlg); self.store:set("screen_auto", false); self:refresh("ui")
+            { { text = "Cada página" .. (every == 1 and "  ✓" or ""), callback = function()
+                UIManager:close(dlg); self.store:set("screen_every", 1); self:refresh("ui")
+            end } },
+            { { text = "Cada 6 páginas" .. (every == 6 and "  ✓" or ""), callback = function()
+                UIManager:close(dlg); self.store:set("screen_every", 6); self:refresh("ui")
+            end } },
+            { { text = "Cada 15 páginas" .. (every == 15 and "  ✓" or ""), callback = function()
+                UIManager:close(dlg); self.store:set("screen_every", 15); self:refresh("ui")
+            end } },
+            { { text = "La de KOReader (igual para todo)" .. (not auto and not every and "  ✓" or ""), callback = function()
+                UIManager:close(dlg); self.store:set("screen_every", nil); self.store:set("screen_auto", false); self:refresh("ui")
             end } },
             { { text = "Cancelar", callback = function() UIManager:close(dlg) end } },
         },
@@ -230,20 +316,6 @@ function UI:chooseEink()
             .. "limpian los restos según el nivel:\n" .. table.concat(lines, "\n"),
         buttons = rows,
     }
-    UIManager:show(dlg)
-end
-
-function UI:chooseRotation()
-    local dlg
-    local rows = {}
-    local now = Rotation.current(self.store).id
-    for _, c in ipairs(Rotation.CHOICES) do
-        rows[#rows + 1] = { { text = c.name .. (c.id == now and "  ✓" or ""), callback = function()
-            UIManager:close(dlg); Rotation.choose(self.store, c.id); self:refresh("ui")
-        end } }
-    end
-    rows[#rows + 1] = { { text = "Cancelar", callback = function() UIManager:close(dlg) end } }
-    dlg = ButtonDialog:new{ title = "Giro de pantalla", buttons = rows }
     UIManager:show(dlg)
 end
 
@@ -463,6 +535,9 @@ function UI:syncCloud()
             else
                 Auto.save(self.store, section, res)
                 local text = string.format("Nube: %d subidos, %d bajados", #res.up, #res.down)
+                if (res.updated or 0) > 0 then
+                    text = text .. string.format(" · %d PDF actualizados", res.updated)
+                end
                 local pos = res.positions
                 if pos and pos.received + pos.sent > 0 then
                     text = text .. string.format(" · páginas: %d recibidas, %d enviadas", pos.received, pos.sent)

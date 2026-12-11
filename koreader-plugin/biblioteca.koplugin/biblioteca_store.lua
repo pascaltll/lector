@@ -187,7 +187,12 @@ function Store:neo()
             local okj, json = pcall(require, "rapidjson")
             if not okj then okj, json = pcall(require, "json") end
             local ok, t = pcall(function() return json.decode(data) end)
-            if okj and ok and type(t) == "table" then neo_cache = t end
+            if okj and ok and type(t) == "table" then
+                local Neo = require("biblioteca_neo")
+                neo_cache = Neo.relocate(t, Neo.moves(), function(x, y) -- queda el más reciente
+                    return (tonumber(y.t) or 0) > (tonumber(x.t) or 0) and y or x
+                end)
+            end
         end
     end
     return neo_cache

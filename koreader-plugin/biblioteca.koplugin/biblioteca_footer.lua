@@ -17,13 +17,42 @@ local Footer = {}
 
 local HEIGHT = 30 -- en unidades de la maqueta (632 × 840)
 
-local function battery()
+local function battery(always)
     local ok, pct = pcall(function() return Device:getPowerDevice():getCapacity() end)
-    if ok and tonumber(pct) and pct <= 20 then return "batería " .. pct .. " %" end -- solo si queda poca
+    if ok and tonumber(pct) and (always or pct <= 20) then return "batería " .. pct .. " %" end
 end
 
---- `prepare()` fija medidas y tema; `kit()` da las piezas de dibujo; `actions.tap/hold`.
-function Footer.install(ui, prepare, kit, actions)
+-- Qué se puede mostrar en la barra, y lo que sale si no se ha elegido otra cosa.
+Footer.ITEMS = {
+    { "chapter", "Capítulo", true },
+    { "time", "Hora", true },
+    { "pages", "Página", true },
+    { "percent", "Porcentaje", true },
+    { "left", "Minutos para acabar el capítulo", false },
+    { "battery", "Batería siempre (si no, solo cuando queda poca)", false },
+}
+
+function Footer.shows(chosen, id)
+    if chosen and chosen[id] ~= nil then return chosen[id] end
+    for _, item in ipairs(Footer.ITEMS) do
+        if item[1] == id then return item[3] end
+    end
+end
+
+-- Según tu ritmo de lectura (lo mide el plugin de estadísticas de KOReader).
+local function minutesLeft(ui, page, total)
+    local ok, text = pcall(function()
+        local pace = ui.statistics and ui.statistics.avg_time
+        if not pace or pace ~= pace or pace <= 0 then return nil end
+        local left = ui.toc:getChapterPagesLeft(page) or (total - page)
+        return math.max(1, math.ceil(left * pace / 60)) .. " min del cap."
+    end)
+    return ok and text or nil
+end
+
+--- `prepare()` fija medidas y tema; `kit()` da las piezas de dibujo; `actions.tap/hold`;
+-- `chosen()` dice qué elementos quiere ver el lector.
+function Footer.install(ui, prepare, kit, actions, chosen)
     local f = ui.view and ui.view.footer
     if not f or f._biblioteca or (f.settings and f.settings.disabled) then return end
     f._biblioteca = true
@@ -51,9 +80,17 @@ function Footer.install(ui, prepare, kit, actions)
             local props = ui.doc_props or {}
             chapter = props.display_title or props.title or ""
         end
-        local right = { os.date("%H:%M"), cur .. " / " .. total, math.floor(pct * 100 + 0.5) .. " %" }
-        local low = battery()
-        if low then table.insert(right, 1, low) end
+        local wanted = chosen and chosen()
+        local function on(id) return Footer.shows(wanted, id) end
+        local right = {}
+        local left = on("left") and minutesLeft(ui, cur, total)
+        if left then right[#right + 1] = left end
+        local power = battery(on("battery"))
+        if power then right[#right + 1] = power end
+        if on("time") then right[#right + 1] = os.date("%H:%M") end
+        if on("pages") then right[#right + 1] = cur .. " / " .. total end
+        if on("percent") then right[#right + 1] = math.floor(pct * 100 + 0.5) .. " %" end
+        if not on("chapter") then chapter = "" end
         local rt = k.txt(table.concat(right, "  ·  "), "sans", 11, { color = k.MUTED })
         local lt = k.txt(chapter:gsub("%s+", " "), "sans", 11, { color = k.MUTED, max_width = CW - rt:getSize().w - k.px(16) })
         local line = k.row(lt, k.gap(CW - lt:getSize().w - rt:getSize().w), rt)

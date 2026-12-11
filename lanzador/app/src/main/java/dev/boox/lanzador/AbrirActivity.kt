@@ -20,6 +20,7 @@ class AbrirActivity : Activity() {
         super.onCreate(savedInstanceState)
         // Android prohíbe pasar URIs file:// entre apps; esta ruta no apunta a ningún archivo.
         StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().build())
+        MarcasNeo.guardar(this) // lo subrayado en NeoReader desde la última vez
         val uri = Uri.parse("file:///biblioteca/abrir/" + System.currentTimeMillis())
         val abierto = listOf("org.koreader.launcher", "org.koreader.launcher.fdroid").any { pkg ->
             try {

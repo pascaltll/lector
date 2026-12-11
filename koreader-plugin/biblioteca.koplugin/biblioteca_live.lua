@@ -1,5 +1,5 @@
 --[[--
-Subrayados al día con la laptop mientras el PDF está abierto.
+Subrayados al día con la laptop mientras el documento está abierto.
 
 Es ligero: solo mira ese documento (tres archivos pequeños de la laptop).
 Unos segundos después de subrayar o borrar aquí, lo envía; y cada medio minuto
@@ -12,6 +12,7 @@ local logger = require("logger")
 local rapidjson = require("rapidjson")
 local socket = require("socket")
 local Annotations = require("biblioteca_annotations")
+local BookMarks = require("biblioteca_bookmarks")
 local Cloud = require("biblioteca_cloud")
 local Jobs = require("biblioteca_jobs")
 local Marks = require("biblioteca_marks")
@@ -22,10 +23,15 @@ Live.__index = Live
 local EVERY = 30        -- segundos entre consultas
 local AFTER_CHANGE = 5  -- tras subrayar o borrar aquí
 local MAX_WAIT = 600    -- con la laptop apagada, como mucho cada 10 minutos
+local BOOKS = { epub = true, fb2 = true, txt = true, mobi = true, azw3 = true }
 
 --- El nombre del documento en la biblioteca compartida, o nil si no está en ella.
 local function keyOf(store, path)
+    -- /sdcard y /storage/emulated/0 son la misma carpeta
+    local function full(p) return (p:gsub("^/sdcard/", "/storage/emulated/0/")) end
+    path = full(path)
     local function inside(dir)
+        dir = full(dir)
         return path:sub(1, #dir + 1) == dir .. "/" and path:sub(#dir + 2) or nil
     end
     local study = inside(store:studyDir())
@@ -38,10 +44,13 @@ end
 function Live.new(ui, store)
     local conf = store:get("cloud")
     local path = ui.document and ui.document.file
-    if not conf or not conf.lector_id or not path or not path:lower():match("%.pdf$") then return end
+    if not conf or not conf.lector_id or not path then return end
+    local ext = path:lower():match("%.(%w+)$") or ""
+    if ext ~= "pdf" and not BOOKS[ext] then return end
     local key = keyOf(store, path)
     if not key then return end
-    local self = setmetatable({ ui = ui, conf = conf, key = key, wait = EVERY }, Live)
+    local self = setmetatable({ ui = ui, conf = conf, key = key, wait = EVERY,
+        book = BOOKS[ext], missing = {} }, Live)
     self.tick = function() self:run() end
     self:schedule(3)
     return self
@@ -85,16 +94,44 @@ function Live:run()
         if not res then return self:failed(err) end
         conf.url = res.url -- se recuerda la dirección para no buscarla cada vez
         logger.info(string.format("Biblioteca: consulta a la laptop en %d ms", (socket.gettime() - started) * 1000))
-        self:apply(res.marks, res.erased)
+        if self.book then self:applyBook(res.books) else self:apply(res.marks, res.erased) end
     end)
 end
 
-function Live:apply(marks, erased)
+-- Con un menú o una nota abiertos no se toca nada: se intenta en un momento.
+function Live:busy()
+    return UIManager:getTopmostVisibleWidget() ~= self.ui or self.ui.highlight.hold_pos
+end
+
+function Live:repaint()
+    self.ui.view:resetHighlightBoxesCache()
+    UIManager:setDirty(self.ui.dialog, "ui")
+    UIManager:show(Notification:new{ text = "Subrayados actualizados desde la laptop" })
+end
+
+function Live:applyBook(books)
+    if self:busy() then return self:schedule(AFTER_CHANGE) end
     local ui = self.ui
-    -- Con un menú o una nota abiertos no se toca nada: se intenta en un momento.
-    if UIManager:getTopmostVisibleWidget() ~= ui or ui.highlight.hold_pos then
-        return self:schedule(AFTER_CHANGE)
+    local annotations = ui.annotation.annotations
+    local states = Marks.loadStates()
+    local state = type(states[self.key]) == "table" and states[self.key] or {}
+    local tracked = ui.doc_settings:readSetting("biblioteca_seguimiento") == true
+    local n, gone = BookMarks.update(annotations, state, tracked,
+        type(books[self.key]) == "table" and books[self.key] or nil,
+        BookMarks.adder(ui, self.missing))
+    if n > 0 or not tracked then
+        ui.doc_settings:saveSetting("biblioteca_seguimiento", true)
+        ui:saveSettings()
     end
+    states[self.key] = state
+    Marks.saveStates(states)
+    if n > 0 then self:repaint() end
+    self:send(Annotations.bookMarks(ui.document.file, annotations), { ids = gone, boox = {} }, "epub_marks")
+end
+
+function Live:apply(marks, erased)
+    if self:busy() then return self:schedule(AFTER_CHANGE) end
+    local ui = self.ui
     local annotations = ui.annotation.annotations
     local states = Marks.loadStates()
     local state = type(states[self.key]) == "table" and states[self.key] or {}
@@ -109,23 +146,19 @@ function Live:apply(marks, erased)
     end
     states[self.key] = state
     Marks.saveStates(states)
-    if n > 0 then
-        ui.view:resetHighlightBoxesCache()
-        UIManager:setDirty(ui.dialog, "ui")
-        UIManager:show(Notification:new{ text = "Subrayados actualizados desde la laptop" })
-    end
+    if n > 0 then self:repaint() end
     self:send(Annotations.convert(annotations), deleted)
 end
 
 --- Solo envía si algo cambió aquí desde el último envío.
-function Live:send(list, deleted)
+function Live:send(list, deleted, field)
     local now = rapidjson.encode({ list, deleted }, { sort_keys = true })
     if now == self.sent then
         self.wait = EVERY
         return self:schedule(EVERY)
     end
     local conf, key = self.conf, self.key
-    self.job = Jobs.run(function() return Cloud.pushMarks(conf, key, list, deleted) end, function(res, err)
+    self.job = Jobs.run(function() return Cloud.pushMarks(conf, key, list, deleted, field) end, function(res, err)
         self.job = nil
         if self.stopped then return end
         if not res then return self:failed(err) end

@@ -181,6 +181,7 @@ function R.gotoDialog(ui)
             { text = "Ir", is_enter_default = true, callback = go },
         } },
     }
+    dlg.onPageButton = function(_, d) reopen((page or 1) + d) end -- botones laterales
     UIManager:show(dlg)
     dlg:onShowKeyboard()
 end
@@ -350,6 +351,29 @@ local LINE = { { "Junto", 90 }, { "Normal", 100 }, { "Amplio", 120 } }
 local MARGINS = { { "Estrecho", 8 }, { "Normal", 15 }, { "Ancho", 30 } }
 local FONTS = { "Literata", "Noto Serif", "Noto Sans", "Bitter", "Source Serif 4" }
 
+--- La letra y los márgenes del libro abierto.
+function R.styleOf(ui)
+    local conf = ui.document.configurable or {}
+    return {
+        size = conf.font_size, line = conf.line_spacing,
+        margin = conf.h_page_margins and conf.h_page_margins[1],
+        face = ui.font and ui.font.font_face,
+    }
+end
+
+--- Pone al libro abierto la letra elegida para todos (solo libros de texto).
+function R.applyStyle(ui, style)
+    if not ui.rolling or not style then return end
+    local now = R.styleOf(ui)
+    if style.face and style.face ~= now.face then ui:handleEvent(Event:new("SetFont", style.face)) end
+    if style.size and style.size ~= now.size then ui:handleEvent(Event:new("SetFontSize", style.size)) end
+    if style.line and style.line ~= now.line then ui:handleEvent(Event:new("SetLineSpace", style.line)) end
+    if style.margin and style.margin ~= now.margin then
+        ui.document.configurable.h_page_margins = { style.margin, style.margin }
+        ui:handleEvent(Event:new("SetPageHorizMargins", { style.margin, style.margin }))
+    end
+end
+
 function R.textSheet(ui, back)
     local conf = ui.document.configurable or {}
     local size, line, margin, face
@@ -414,7 +438,16 @@ function R.textSheet(ui, back)
             UIManager:close(dlg)
             UIManager:nextTick(function() require("biblioteca_options").show(ui, function() R.textSheet(ui, back) end) end)
         end, { w = CW, h = k.px(46) })
-        local done = k.button("Listo", function() UIManager:close(dlg) end, { w = CW, h = k.px(50), primary = true })
+        local done = k.button("Listo", function()
+            if R.style and R.style.get() then R.style.set(R.styleOf(ui)) end -- lo último que elegiste
+            UIManager:close(dlg)
+        end, { w = CW, h = k.px(50), primary = true })
+        if R.style then
+            local fixed = R.style.get() ~= nil
+            add(k.button(fixed and "✓ Misma letra en todos mis libros" or "Usar esta letra en todos mis libros",
+                apply(function() R.style.set(not fixed and R.styleOf(ui) or nil) end), { w = CW, h = k.px(46) }))
+            add(k.vs(10))
+        end
         add(more); add(k.vs(10)); add(done); add(k.vs(22))
         items.align = "left"
         return k.box(SW, k.measure(items) + k.thin(3), k.col(k.rule(SW, k.thin(3)), k.row(k.gap(M), k.VG(items))),

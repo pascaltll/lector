@@ -12,5 +12,5 @@ adb -s "$S" shell mkdir -p /sdcard/koreader/fonts
 adb -s "$S" push koreader-plugin/fonts/. /sdcard/koreader/fonts/ | tail -1          # Literata (OFL)
 adb -s "$S" shell pm enable org.koreader.launcher >/dev/null      # Onyx congela apps
 adb -s "$S" shell am force-stop org.koreader.launcher            # los plugins se cargan al arrancar
-adb -s "$S" shell monkey -p org.koreader.launcher -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+adb -s "$S" shell am start -n org.koreader.launcher/.MainActivity >/dev/null 2>&1 # no usar monkey: enciende el giro automático
 echo "Plugin instalado; KOReader reiniciado."

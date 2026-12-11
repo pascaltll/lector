@@ -91,6 +91,11 @@ function Base:paintTo(bb)
     self.content:paintTo(bb, self.dimen.x, self.dimen.y)
 end
 
+-- El diccionario de KOReader pregunta qué zona tapa su aviso «Buscando…».
+function Base:getVisibleArea()
+    if not self._gone then return self.dimen end
+end
+
 function Base:onShow()
     if not self.toast then shown_at = socket.gettime() end
     UIManager:setDirty(self, function() return "ui", self.dimen end)

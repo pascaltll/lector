@@ -9,6 +9,7 @@ Los módulos propios se cargan AQUÍ arriba: KOReader solo añade la carpeta del
 plugin a package.path mientras lo carga.
 --]]
 local Device = require("device")
+local util = require("util")
 local Dispatcher = require("dispatcher")
 local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
@@ -25,6 +26,7 @@ require("biblioteca_options") -- ajustes avanzados de página y texto
 local Auto = require("biblioteca_autosync")
 local Marks = require("biblioteca_marks")
 local Live = require("biblioteca_live")
+local Neo = require("biblioteca_neo")
 local Rotation = require("biblioteca_rotation")
 local _ = require("gettext")
 
@@ -80,10 +82,30 @@ local function koreaderDefaults()
     store:set("koreader_defaults", 2)
 end
 
+--- El botón "Traducir" de una selección usa el traductor de la app Biblioteca,
+-- que funciona sin internet (el de KOReader necesita conexión).
+function Biblioteca:offlineTranslate()
+    if not Device:isAndroid() or not self.ui.highlight then return end
+    self.ui.highlight:addToHighlightDialog("07_translate", function(this)
+        return {
+            text = "Traducir",
+            callback = function()
+                local text = this.selected_text and this.selected_text.text
+                if not text or text == "" then return end
+                text = util.cleanupSelectedText(text)
+                this:onClose()
+                require("biblioteca_selection").translate(self.ui, text, store:isStudy())
+            end,
+        }
+    end)
+end
+
 function Biblioteca:init()
     store = store or Store:init()
     koreaderDefaults()
     Eink.setLevel(function() return store:get("eink_level", "equilibrada") end)
+    local Sleep = require("biblioteca_sleep")
+    Sleep.apply(Sleep.style(store))
     Boox.install() -- refrescos con limpieza → refresco completo de Boox
     -- Los avisos, confirmaciones y menús del propio KOReader, con nuestro estilo.
     Dialogs.install(prepareTheme, function() return store:get("restyle_koreader", true) end)
@@ -94,14 +116,34 @@ function Biblioteca:init()
     self.ui.menu:registerToMainMenu(self)
     if self.ui.document then
         Marks.install(self.ui.document)
+        self:offlineTranslate()
         if store:get("reading_panel", true) then self:registerPanel() end
         require("biblioteca_reader").hookSearch(self.ui, function() return store:get("restyle_koreader", true) end)
+        local document = self.ui.document.file
+        require("biblioteca_reader").style = {
+            get = function() return store:get("fixed_style") end,
+            set = function(v) store:set("fixed_style", v) end,
+        }
+        require("biblioteca_buttons").install{
+            reader = function() return require("apps/reader/readerui").instance end,
+            menu = function()
+                local ui = require("apps/reader/readerui").instance
+                if ui and ui.biblioteca then ui.biblioteca:showPanel() end
+            end,
+            clean = function()
+                if not require("biblioteca_boox").clean() then UIManager:setDirty("all", "full") end
+            end,
+            inverted = function() return store:get("buttons_invert", false) end,
+            holds = function() return store:get("buttons_hold", false) end,
+        }
+        require("biblioteca_selection").install(self.ui, function() UI.prepare(spaceOf(document)) end,
+            function() return store:get("restyle_koreader", true) and Dialogs.kit ~= nil or false end)
         if store:get("own_footer", true) then
             local file = self.ui.document.file
             Footer.install(self.ui, function() UI.prepare(spaceOf(file)) end, function() return Dialogs.kit end, {
                 tap = function() return self:showPanel() end,
                 hold = function() require("biblioteca_reader").gotoDialog(self.ui); return true end,
-            })
+            }, function() return store:get("footer_items") end)
         end
         return
     end
@@ -137,7 +179,7 @@ function Biblioteca:onShowBiblioteca()
     if state.widget then return true end
     state.widget = UI:new{ plugin = self, store = store, st = state, screen = state.reopen_screen }
     state.reopen_screen = nil
-    Rotation.apply(store)
+    Rotation.follow()
     UIManager:show(state.widget, "flashui")
     Auto.watch(store, state)
     return true
@@ -189,14 +231,20 @@ end
 -- Recién abierto un documento de Estudio: si es una presentación (páginas
 -- horizontales), mostrar la página entera en vez de ajustar al ancho.
 function Biblioteca:onReaderReady()
-    UIManager:nextTick(function() Rotation.apply(store) end) -- después de la del documento
+    UIManager:nextTick(Rotation.follow) -- después de la del documento
     if self.live then self.live:stop() end
+    local ok, err = pcall(Neo.opened, self.ui) -- lo subrayado en NeoReader
+    if not ok then require("logger").warn("Biblioteca: subrayados de NeoReader:", err) end
     self.live = Live.new(self.ui, store)
     if state.opening_msg then UIManager:close(state.opening_msg); state.opening_msg = nil end
     -- Con un libro abierto (desde Biblioteca o desde fuera) la ventana sobra debajo.
     state.close_ui_on_open = nil
     if state.widget then UIManager:close(state.widget); state.widget = nil end
     pcall(self.applyRefreshProfile, self)
+    self:refreshSleepScreen(3)
+    UIManager:nextTick(function()
+        if self.ui.document then pcall(require("biblioteca_reader").applyStyle, self.ui, store:get("fixed_style")) end
+    end)
     local go = state.goto_page
     state.goto_page = nil
     if go and self.ui.document and self.ui.document.file == go.path then
@@ -247,31 +295,18 @@ function Biblioteca:registerPanel()
             overrides = { "tap_forward", "tap_backward" },
             handler = handler,
         },
-        { -- deslizar hacia abajo desde arriba
-            id = "biblioteca_panel_swipe", ges = "swipe",
-            screen_zone = { ratio_x = T.x, ratio_y = T.y, ratio_w = T.w, ratio_h = T.h },
-            overrides = { "readermenu_swipe", "rolling_swipe", "paging_swipe" },
-            handler = function(ges) if ges.direction == "south" then return self:showPanel() end end,
-        },
     })
-    -- Cualquier gesto que abriría los menús de KOReader (sus zonas «extendidas», más altas en
-    -- el centro; deslizar o arrastrar desde arriba o abajo) abre nuestro panel. Sus menús siguen
-    -- disponibles con los eventos ShowMenu / ShowConfigMenu (Más opciones).
+    -- Tocar donde KOReader abriría sus menús (zonas «extendidas», más altas en el centro) abre
+    -- nuestro panel. Deslizar desde arriba o abajo no hace nada: esos bordes son de la Boox.
+    -- Sus menús siguen disponibles con los eventos ShowMenu / ShowConfigMenu (Más opciones).
     local cfg, menu = self.ui.config, self.ui.menu
     if cfg then
         cfg.onTapShowConfigMenu = function() return self:showPanel() end
-        cfg.onSwipeShowConfigMenu = function(_, ges)
-            if ges and ges.direction == "north" then return self:showPanel() end
-        end
+        cfg.onSwipeShowConfigMenu = function() end
     end
     if menu then
         menu.onTapShowMenu = function() return self:showPanel() end
-        menu.onSwipeShowMenu = function(_, ges)
-            if ges and ges.direction == "south" then
-                self.ui:handleEvent(Event:new("HandledAsSwipe"))
-                return self:showPanel()
-            end
-        end
+        menu.onSwipeShowMenu = function() end
     end
     -- Tocar un enlace o un subrayado sigue teniendo prioridad sobre el panel.
     local dg = self.ui.touch_zone_dg
@@ -342,12 +377,19 @@ function Biblioteca:onAnnotationsModified()
     if self.live then self.live:changed() end
 end
 
+--- Deja lista la imagen para el próximo bloqueo (sin estorbar lo que estés haciendo).
+function Biblioteca:refreshSleepScreen(delay)
+    UIManager:scheduleIn(delay, function() require("biblioteca_sleep").refresh(self.ui, store) end)
+end
+
 function Biblioteca:onSuspend()
     if self.live then self.live:pause() end
 end
 
 function Biblioteca:onResume()
-    Rotation.apply(store)
+    Rotation.follow()
+    require("biblioteca_selection").cameBack()
+    self:refreshSleepScreen(2) -- otra frase para la próxima vez
     if self.live then self.live:schedule(5) end -- la Wi-Fi tarda en volver
     if state.neo_open then -- de vuelta del lector de Boox: poner al día el progreso
         state.neo_open = nil
@@ -427,9 +469,10 @@ function Biblioteca:refreshKind()
 end
 
 function Biblioteca:applyRefreshProfile()
-    if not store:get("screen_auto", true) or not self.ui.document then return end
-    local kind = self:refreshKind()
-    local every
+    local chosen = store:get("screen_every") -- un número fijo elegido por ti
+    if not (chosen or store:get("screen_auto", true)) or not self.ui.document then return end
+    local kind = not chosen and self:refreshKind() or nil
+    local every = chosen
     for _, r in ipairs(Biblioteca.REFRESH) do if r.id == kind then every = r.every end end
     if not every then return end
     if state.user_refresh == nil then state.user_refresh = UIManager.FULL_REFRESH_COUNT end
