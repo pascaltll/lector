@@ -180,7 +180,7 @@ function UI:home_study(bodyH)
             local meta = txt((e.subject or "") .. (e.book.year and (" · " .. e.book.year) or ""), "sans", 12, { color = MUTED })
             local t = txt(e.book.title, "serif", 16, { max_width = CW - px(24) - meta:getSize().w - px(12) })
             rows[#rows + 1] = tap(box(CW, px(30), row(box(px(24), px(30), n), t, gap(CW - px(24) - t:getSize().w - meta:getSize().w), meta)),
-                function() self:openDetail(e.book, "queue") end)
+                function() self:openQueued(e, "queue") end)
         end
         qblock = col(unpack(rows))
     end

@@ -10,6 +10,7 @@ local logger = require("logger")
 local util = require("util")
 local Cloud = require("biblioteca_cloud")
 local Jobs = require("biblioteca_jobs")
+local Queue = require("biblioteca_queue")
 
 local Auto = {}
 local MIN_GAP = 60 -- segundos entre dos intentos, salvo al cerrar un documento
@@ -32,6 +33,7 @@ end
 
 --- Guarda lo que dejó una sincronización: fichas de lo bajado y fecha.
 function Auto.save(store, section, res)
+    if res.queue_ops then res.queued = Queue.receive(store, res.queue_ops) end
     for _, d in ipairs(res.down) do
         local m = d.meta or {}
         store:addRecord(d.path, m, { label = m.format or (d.path:match("%.(%w+)$") or ""):upper() })
@@ -52,20 +54,21 @@ function Auto.start(store, state, force)
     for _, section in ipairs({ "estudio", "libros" }) do
         local dir = store:downloadDir(section == "estudio" and "estudio" or "lectura")
         util.makePath(dir)
-        sections[#sections + 1] = { name = section, dir = dir, books = Auto.books(store, section) }
+        sections[#sections + 1] = { name = section, dir = dir, books = Auto.books(store, section),
+            queue = section == "estudio" and Queue.snapshot(store) or nil }
     end
     local device = Device.model or "Boox"
     state.syncing = true
     state.auto_job = Jobs.run(function()
         local out = {}
         for _, s in ipairs(sections) do
-            out[s.name] = Cloud.sync(conf, s.dir, s.books, device, s.name)
+            out[s.name] = Cloud.sync(conf, s.dir, s.books, device, s.name, s.queue)
         end
         return out
     end, function(res, err)
         state.syncing, state.auto_job = false, nil
         local w = state.widget
-        local new_files, pages, marks = 0, 0, 0
+        local new_files, pages, marks, queued = 0, 0, 0, 0
         if res then
             for _, s in ipairs(sections) do
                 local r = res[s.name]
@@ -73,11 +76,12 @@ function Auto.start(store, state, force)
                 new_files = new_files + #r.down
                 pages = pages + (r.positions and r.positions.received or 0)
                 marks = marks + (r.marks or 0)
+                queued = queued + (r.queued or 0)
             end
         else
             logger.info("Biblioteca: sincronización automática no disponible:", err)
         end
-        if w and (new_files + pages + marks > 0 or w.screen == "library") then
+        if w and (new_files + pages + marks + queued > 0 or w.screen == "library") then
             w._lib = nil
             w:refresh("ui")
         end

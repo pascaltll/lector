@@ -24,6 +24,7 @@ local Lector = require("biblioteca_lector")
 local Position = require("biblioteca_position")
 local Annotations = require("biblioteca_annotations")
 local Marks = require("biblioteca_marks")
+local Queue = require("biblioteca_queue")
 
 local Cloud = {}
 
@@ -135,7 +136,7 @@ end
 -- `section`: "libros" (Lectura, carpeta plana) o "estudio" (una subcarpeta por materia;
 -- los nombres van como "Materia/archivo.pdf").
 -- Devuelve { up = {...nombres}, down = { {path, meta}... }, total = n }.
-function Cloud.sync(conf, dir, local_books, device, section)
+function Cloud.sync(conf, dir, local_books, device, section, queue)
     locate(conf)
     section = section or "libros"
     local key = section == "libros" and "books" or "study"
@@ -219,6 +220,14 @@ function Cloud.sync(conf, dir, local_books, device, section)
         result.positions = Position.run(catalog, fromLaptop("laptop.json"), section, local_books)
         result.marks = Marks.run(catalog, fromLaptop("marcas.json"), fromLaptop("borrados.json"), section, local_books)
         result.annotations = Annotations.run(catalog, section, local_books)
+        if section == "estudio" and queue then
+            local ops = fromLaptop("porleer.json").ops
+            ops = type(ops) == "table" and ops or {}
+            local list, done = Queue.apply(queue.list, ops, queue.applied)
+            catalog.queue = Queue.publish(list)
+            catalog.queue_applied = done
+            result.queue_ops = ops
+        end
     end
 
     catalog.updated = os.time()

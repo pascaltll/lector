@@ -433,11 +433,12 @@ function UI:syncCloud()
     util.makePath(dir)
     local section = self.store:isStudy() and "estudio" or "libros"
     local books = Auto.books(self.store, section)
+    local queue = section == "estudio" and require("biblioteca_queue").snapshot(self.store) or nil
     self.st.syncing = true
     self:refresh("ui")
     local device = Device.model or "Boox"
     NetworkMgr:runWhenOnline(function()
-        Jobs.run(function() return Cloud.sync(conf, dir, books, device, section) end, function(res, err)
+        Jobs.run(function() return Cloud.sync(conf, dir, books, device, section, queue) end, function(res, err)
             self.st.syncing = false
             local w = self:live()
             if not res then

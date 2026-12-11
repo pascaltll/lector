@@ -3,6 +3,7 @@ Estudio: listas paginadas, una materia, «Por leer», Notas y materias.
 
 Añade sus métodos a la ventana de Biblioteca (biblioteca_ui).
 --]]
+local lfs = require("libs/libkoreader-lfs")
 local Dialogs = require("biblioteca_dialogs")
 local ButtonDialog, ConfirmBox = Dialogs.Sheet, Dialogs.Confirm -- con nuestro estilo
 local Geom = require("ui/geometry")
@@ -152,9 +153,27 @@ function UI:queueList(list, bodyH, items)
     return items
 end
 
+--- El archivo de un pendiente, si ya está en la Boox.
+function UI:queuedPath(e)
+    local path = self.store:findRecord(e.book)
+    if not path and e.doc then
+        local file = self.store:studyDir() .. "/" .. e.doc:gsub("^estudio/", "")
+        if lfs.attributes(file, "mode") == "file" then path = file end
+    end
+    return path
+end
+
+--- Tocar un pendiente: su ficha; los que vienen de la laptop no tienen, se abren.
+function UI:openQueued(e, from)
+    if e.book.source_id then return self:openDetail(e.book, from) end
+    local path = self:queuedPath(e)
+    if path then self:openBook(path)
+    else UIManager:show(Notification:new{ text = "Sincroniza para recibir este documento" }) end
+end
+
 function UI:queueRow(e, w, h)
     local b = e.book
-    local path = self.store:findRecord(b)
+    local path = self:queuedPath(e)
     local dl = self.st.dl
     local downloading = dl and dl.book.source_id == b.source_id and tostring(dl.book.id) == tostring(b.id)
     local function arrow(sym, d)
@@ -165,6 +184,7 @@ function UI:queueRow(e, w, h)
     local action
     if path then action = button("Abrir", function() self:openBook(path) end)
     elseif downloading then action = button("Bajando…", function() end)
+    elseif e.doc and not b.source_id then action = button("Sincronizar", function() self:syncCloud() end)
     else action = button("Descargar", function() self:queueDownload(e) end, { primary = true }) end
     local infoW = w - px(38) - px(14) - action:getSize().w - px(12)
     local meta = {}
@@ -172,14 +192,14 @@ function UI:queueRow(e, w, h)
     local a = shortAuthor(b)
     if a ~= "" then meta[#meta + 1] = a end
     if b.year then meta[#meta + 1] = b.year end
-    meta[#meta + 1] = sourceName(b.source_id)
+    meta[#meta + 1] = b.source_id and sourceName(b.source_id) or "Desde la laptop"
     local state = path and "DESCARGADO" or (downloading and "DESCARGANDO…" or "SIN DESCARGAR")
     local info = col(
         para(b.title, "serif", 17, infoW, math.floor(px(17) * 1.3) * 2, { bold = true, lh = 0.05 }), vs(3),
         txt(table.concat(meta, " · "), "sans", 12, { color = MUTED, max_width = infoW }), vs(3),
         txt(state, "sansb", 11, { color = path and Kit.ACCENT or MUTED }))
     return col(rule(w, thin(1)), tap(box(w, h - thin(1), row(arrows, hs(14), info, gap(infoW - info:getSize().w + px(12)), action)),
-        function() self:openDetail(b, self.screen) end, function() self:queueActions(e) end))
+        function() self:openQueued(e, self.screen) end, function() self:queueActions(e) end))
 end
 
 --- Descargar un pendiente en su materia: directo si ya sabemos los archivos (arXiv);
@@ -197,7 +217,9 @@ function UI:queueActions(e)
     local dlg
     local other = (e.prio or "primero") == "primero" and { "luego", "Pasar a «Cuando pueda»" } or { "primero", "Pasar a «Primero»" }
     local buttons = {
-        { { text = "Ver ficha", callback = function() UIManager:close(dlg); self:openDetail(e.book, self.screen, e.subject) end } },
+        { { text = e.book.source_id and "Ver ficha" or "Abrir", callback = function()
+            UIManager:close(dlg); self:openQueued(e, self.screen)
+        end } },
         { { text = other[2], callback = function()
             UIManager:close(dlg); self.store:queueUpdate(e.key, { prio = other[1] }); self:refresh("ui")
         end } },
