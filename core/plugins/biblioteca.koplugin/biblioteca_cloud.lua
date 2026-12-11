@@ -13,116 +13,22 @@ en la Boox, baja lo que solo está en la nube y fusiona el catálogo.
 
 Todas las funciones son bloqueantes: se llaman desde un proceso hijo (Jobs).
 --]]
-local http = require("socket.http")
 local ltn12 = require("ltn12")
 local rapidjson = require("rapidjson")
-local socket = require("socket")
-local socketutil = require("socketutil")
 local lfs = require("libs/libkoreader-lfs")
 local Http = require("biblioteca_http")
-local Lector = require("biblioteca_lector")
 local Position = require("biblioteca_position")
 local Annotations = require("biblioteca_annotations")
 local Marks = require("biblioteca_marks")
 local Neo = require("biblioteca_neo")
 local Queue = require("biblioteca_queue")
 
+local Dav = require("biblioteca_cloud_dav")
+local joinUrl, dav, ok, locate = Dav.joinUrl, Dav.dav, Dav.ok, Dav.locate
+local mkcol, list, put, get = Dav.mkcol, Dav.list, Dav.put, Dav.get
+
 local Cloud = {}
 
-local function joinUrl(base, ...)
-    local url = base:gsub("/+$", "")
-    for _, seg in ipairs({ ... }) do url = url .. "/" .. Http.enc(seg) end
-    return url
-end
-
---- Petición WebDAV. Devuelve código, cabeceras, cuerpo.
-local function dav(conf, method, url, opts)
-    opts = opts or {}
-    local chunks = {}
-    local headers = opts.headers or {}
-    headers["User-Agent"] = socketutil.USER_AGENT
-    socketutil:set_timeout(socketutil.FILE_BLOCK_TIMEOUT, socketutil.FILE_TOTAL_TIMEOUT)
-    local code, resp_headers, status = socket.skip(1, http.request{
-        url = url, method = method, headers = headers,
-        user = conf.user ~= "" and conf.user or nil, password = conf.password,
-        source = opts.source, sink = opts.sink or ltn12.sink.table(chunks),
-    })
-    socketutil:reset_timeout()
-    if type(code) ~= "number" then
-        error("sin conexión con " .. conf.url .. " (" .. tostring(status or code) .. ")", 0)
-    end
-    if code == 401 then error("usuario o contraseña incorrectos", 0) end
-    return code, resp_headers, table.concat(chunks)
-end
-
-local function ok(code) return code >= 200 and code < 300 end
-
--- Si es la laptop vinculada, su dirección puede haber cambiado: se busca de nuevo.
-local function locate(conf)
-    if not conf.lector_id then return end
-    local url = Lector.find(conf)
-    if not url then
-        error("no encuentro tu laptop. Abre Obsidian, activa la sincronización y usa la misma Wi-Fi.", 0)
-    end
-    conf.url = url
-end
-
-local function mkcol(conf, url)
-    local code = dav(conf, "MKCOL", url)
-    -- 405: ya existe
-    if not ok(code) and code ~= 405 then error("no se pudo crear la carpeta " .. url .. " (" .. code .. ")", 0) end
-end
-
---- Contenido de una carpeta: archivos { [nombre] = tamaño } y subcarpetas { nombre, … }.
-local function list(conf, url)
-    local body = [[<?xml version="1.0"?><a:propfind xmlns:a="DAV:"><a:prop><a:resourcetype/><a:getcontentlength/></a:prop></a:propfind>]]
-    local code, _, res = dav(conf, "PROPFIND", url .. "/", {
-        headers = { ["Content-Type"] = "application/xml", ["Depth"] = "1", ["Content-Length"] = #body },
-        source = ltn12.source.string(body),
-    })
-    if not ok(code) then error("no se pudo listar " .. url .. " (" .. code .. ")", 0) end
-    local files, folders = {}, {}
-    local function decode(x)
-        x = x:gsub("&amp;", "&"):gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&quot;", '"'):gsub("&apos;", "'")
-        x = x:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)
-        x = (x:match("^https?://[^/]+(.*)$") or x):gsub("/+$", "") -- solo la ruta, sin "/" final
-        return x
-    end
-    local self_path = decode(url)
-    for item in res:gmatch("<[^:>]*:?response[^>]*>(.-)</[^:>]*:?response>") do
-        local path = decode(item:match("<[^:>]*:?href[^>]*>(.-)</[^:>]*:?href>") or "")
-        local name = path:match("([^/]+)$") or ""
-        local is_file = item:find("<[^:>]*:?resourcetype%s*/>") or item:find("<[^:>]*:?resourcetype>%s*</[^:>]*:?resourcetype>")
-        if is_file then
-            files[name] = tonumber(item:match("getcontentlength[^>]*>(%d+)<")) or 0
-        elseif path ~= self_path and name ~= "" then -- la propia carpeta también aparece: se descarta
-            folders[#folders + 1] = name
-        end
-    end
-    return files, folders
-end
-
-local function put(conf, url, path)
-    local f = assert(io.open(path, "rb"))
-    local code = dav(conf, "PUT", url, {
-        headers = { ["Content-Length"] = lfs.attributes(path, "size") },
-        source = ltn12.source.file(f),
-    })
-    if not ok(code) then error("no se pudo subir " .. path:match("[^/]+$") .. " (" .. code .. ")", 0) end
-end
-
-local function get(conf, url, path)
-    local f = assert(io.open(path .. ".part", "wb"))
-    local code = dav(conf, "GET", url, { sink = ltn12.sink.file(f) })
-    if not ok(code) then
-        os.remove(path .. ".part")
-        error("no se pudo bajar " .. path:match("[^/]+$") .. " (" .. code .. ")", 0)
-    end
-    os.rename(path .. ".part", path)
-end
-
--- PDF que cambiaron en la laptop (p. ej. tras reconocer su texto): se reemplaza el
--- de aquí. Los subrayados de KOReader viven aparte y no se tocan.
 local function replaceChanged(conf, root, catalog, versions, section, local_books, downloaded)
     if type(catalog.versions_applied) ~= "table" then catalog.versions_applied = {} end
     local applied, count = catalog.versions_applied, 0

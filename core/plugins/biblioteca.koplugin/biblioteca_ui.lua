@@ -9,7 +9,6 @@ Todo lo que usa la red corre en un proceso aparte (biblioteca_jobs), así que
 la interfaz nunca se congela: se puede seguir navegando mientras se busca o
 se descarga.
 --]]
-local Blitbuffer = require("ffi/blitbuffer")
 local Dialogs = require("biblioteca_dialogs")
 local Eink = require("biblioteca_eink")
 local Device = require("device")
@@ -352,7 +351,8 @@ end
 
 -- Las pantallas añaden sus métodos a UI (cada una hace require("biblioteca_ui")).
 package.loaded["biblioteca_ui"] = UI
-for _, screen in ipairs({ "home", "search", "detail", "library", "study", "settings" }) do
+for _, screen in ipairs({ "home", "search", "detail", "library", "study", "study_queue", "study_notes",
+    "settings", "settings_screen", "settings_cloud" }) do
     require("biblioteca_" .. screen)
 end
 

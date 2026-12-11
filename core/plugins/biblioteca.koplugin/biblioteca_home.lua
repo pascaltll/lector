@@ -6,7 +6,7 @@ Añade sus métodos a la ventana de Biblioteca (biblioteca_ui).
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local Kit = require("biblioteca_kit")
 local BLACK, WHITE, MUTED, SOFT, px, thin, tap = Kit.BLACK, Kit.WHITE, Kit.MUTED, Kit.SOFT, Kit.px, Kit.thin, Kit.tap
-local pack, col, row, rowTop, vs, hs, gap = Kit.pack, Kit.col, Kit.row, Kit.rowTop, Kit.vs, Kit.hs, Kit.gap
+local col, row, rowTop, vs, hs, gap = Kit.col, Kit.row, Kit.rowTop, Kit.vs, Kit.hs, Kit.gap
 local vgap, rule, box, txt, para, label, pill = Kit.vgap, Kit.rule, Kit.box, Kit.txt, Kit.para, Kit.label, Kit.pill
 local button, bar, flow, measure, percent, upper, langName = Kit.button, Kit.bar, Kit.flow, Kit.measure, Kit.percent, Kit.upper, Kit.langName
 local shortAuthor, DISCOVER, plural = Kit.shortAuthor, Kit.DISCOVER, Kit.plural
