@@ -61,26 +61,24 @@ function UI:openStream(book)
     NetworkMgr:runWhenOnline(function() self:showStream(book) end)
 end
 
-function UI:showStream(book)
-    local store = self.store
+--- Descarga las páginas de un libro a `dir`, de una en una. `pages.path(n)`, `pages.cached(n)`,
+-- `pages.failed[n]` (texto del error) y `pages.fetch(n, done)`.
+local function pageFetcher(book, dir)
     local count = book.stream.count
-    local dir = DataStorage:getDataDir() .. "/cache/biblioteca/stream/" .. util.getSafeFilename(key(book), nil, 80)
-    util.makePath(dir)
-    local cur = self:streamPage(book)
     local base = 0 -- el estándar numera desde 0; algún servidor empieza en 1 (se comprueba al fallar la primera)
-    local pending, failed, ext = {}, {}, {} -- ext[n]: extensión del archivo de la página n
-    local dlg, last_image
-    local self_ui = self
+    local pending, ext = {}, {} -- ext[n]: extensión del archivo de la página n
+    local pages = { failed = {} }
+    local failed = pages.failed
 
-    local function path(n) return string.format("%s/p%d.%s", dir, n, ext[n] or "img") end
-    local function cached(n) return ext[n] ~= nil and (lfs.attributes(path(n), "size") or 0) > 0 end
+    function pages.path(n) return string.format("%s/p%d.%s", dir, n, ext[n] or "img") end
+    function pages.cached(n) return ext[n] ~= nil and (lfs.attributes(pages.path(n), "size") or 0) > 0 end
     local function pageUrl(n)
         return (book.stream.url:gsub("{pageNumber}", function() return tostring(n - 1 + base) end))
     end
 
     -- Baja la página n en un proceso aparte y avisa al terminar (varios avisos a la vez, un solo pedido).
-    local function fetch(n, done)
-        if n < 1 or n > count or cached(n) then return done and done(true) end
+    function pages.fetch(n, done)
+        if n < 1 or n > count or pages.cached(n) then return done and done(true) end
         if pending[n] then
             if done then table.insert(pending[n], done) end
             return
@@ -104,25 +102,33 @@ function UI:showStream(book)
             if res then ext[n] = res.ext end
             if not res and n == 1 and base == 0 and tostring(err):find("4%d%d") then
                 base = 1 -- servidores que numeran desde 1: reintentar
-                return fetch(n, function(ok) for _, f in ipairs(waiting) do f(ok) end end)
+                return pages.fetch(n, function(ok) for _, f in ipairs(waiting) do f(ok) end end)
             end
             if not res then failed[n] = tostring(err) end
             for _, f in ipairs(waiting) do f(res ~= nil) end
         end)
     end
+    return pages
+end
 
-    -- Komga no anota la página al servirla: se le avisa (con retardo, para no enviar una por cada giro).
+--- Avisa al servidor de la página en que vas (Komga no la anota al servirla). Con retardo,
+-- para no enviar una por cada giro. `getPage()` da la página actual; `opened` es la de partida:
+-- no se envía, porque aún no se ha leído nada. Sin API de progreso (Kavita) no hace nada.
+local function progressSender(book, getPage, opened)
     local endpoint = O.progressEndpoint(book.stream.url)
-    local sent_page, sending = cur -- la página con la que se abre no se envía: no se ha leído nada
-    local sendProgress
-    local function scheduleProgress()
+    local count = book.stream.count
+    local sent_page, sending = opened
+    local sender = {}
+    local send
+
+    function sender.schedule()
         if not endpoint then return end
-        UIManager:unschedule(sendProgress)
-        UIManager:scheduleIn(PROGRESS_DELAY, sendProgress)
+        UIManager:unschedule(send)
+        UIManager:scheduleIn(PROGRESS_DELAY, send)
     end
-    sendProgress = function()
-        if not endpoint or sending or cur == sent_page then return end
-        local page = cur
+    send = function()
+        local page = getPage()
+        if not endpoint or sending or page == sent_page then return end
         local body = string.format('{"page":%d,"completed":%s}', page, page >= count and "true" or "false")
         sending = true
         Jobs.run(function()
@@ -134,12 +140,31 @@ function UI:showStream(book)
             sending = false
             if res then
                 sent_page = res.page
-                if cur ~= sent_page then scheduleProgress() end -- pasó de página mientras se enviaba
+                if getPage() ~= sent_page then sender.schedule() end -- pasó de página mientras se enviaba
             else
                 logger.info("Biblioteca: no se pudo enviar el progreso al servidor:", err)
             end
         end)
     end
+    --- Al cerrar: lo último que leíste, sin esperar el retardo.
+    function sender.flush()
+        UIManager:unschedule(send)
+        send()
+    end
+    return sender
+end
+
+function UI:showStream(book)
+    local store = self.store
+    local count = book.stream.count
+    local dir = DataStorage:getDataDir() .. "/cache/biblioteca/stream/" .. util.getSafeFilename(key(book), nil, 80)
+    util.makePath(dir)
+    local cur = self:streamPage(book)
+    local pages = pageFetcher(book, dir)
+    local path, cached, fetch, failed = pages.path, pages.cached, pages.fetch, pages.failed
+    local progress = progressSender(book, function() return cur end, cur)
+    local dlg, last_image
+    local self_ui = self
 
     local function prefetch()
         for n = cur + 1, math.min(count, cur + PREFETCH) do fetch(n) end
@@ -148,7 +173,7 @@ function UI:showStream(book)
     local function show(n)
         cur = math.max(1, math.min(count, n))
         remember(store, book, cur)
-        scheduleProgress()
+        progress.schedule()
         if dlg then dlg:rebuild() end
         local shown = cur
         fetch(cur, function()
@@ -249,8 +274,7 @@ function UI:showStream(book)
     -- al cerrar, las páginas bajadas se borran
     local closing = dlg.onCloseWidget
     dlg.onCloseWidget = function(self)
-        UIManager:unschedule(sendProgress)
-        sendProgress() -- lo último que leíste, sin esperar el retardo
+        progress.flush()
         if last_image then pcall(last_image.free, last_image); last_image = nil end
         for name in lfs.dir(dir) do
             if name ~= "." and name ~= ".." then os.remove(dir .. "/" .. name) end
