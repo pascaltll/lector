@@ -28,8 +28,11 @@ package.loaded["biblioteca_marks"].run = function() return 0 end
 package.loaded["biblioteca_neo"].run = function() end
 package.loaded["biblioteca_lector"] = { find = function(c) return c.url end }
 local requests = 0
+PUT_HOOK = nil -- las pruebas lo usan para colar otra sincronización justo antes de un PUT del catálogo
 package.loaded["socket.http"] = { request = function(r)
     requests = requests + 1
+    if PUT_HOOK_EACH and r.method == "PUT" and r.url:match("biblioteca%.json$") then PUT_HOOK_EACH() end
+    if PUT_HOOK and r.method == "PUT" and r.url:match("biblioteca%.json$") then local h = PUT_HOOK; PUT_HOOK = nil; h() end
     local args = { "curl -s -D /tmp/nh.txt -o /tmp/nb.txt --max-time 300" }
     local body
     if r.source then local parts = {}; while true do local c = r.source(); if not c then break end parts[#parts + 1] = c end; body = table.concat(parts) end
@@ -45,10 +48,12 @@ package.loaded["socket.http"] = { request = function(r)
     local hf = io.open("/tmp/nh.txt"):read("*a"); local bf = io.open("/tmp/nb.txt"):read("*a")
     local code = tonumber(hf:match("HTTP/%S+ (%d+)")) or 0
     if bf ~= "" and r.sink then r.sink(bf) end
-    return 1, code, {}, hf:match("^[^\r\n]*")
+    local headers = {}
+    for name, value in hf:gmatch("\n([%w%-]+):%s*([^\r\n]*)") do headers[name:lower()] = value end
+    return 1, code, headers, hf:match("^[^\r\n]*")
 end }
 local Cloud = require("biblioteca_cloud")
-local conf = { url = "http://127.0.0.1:" .. PORT .. "/dav", user = "u", password = "p" }
+local conf = { url = "http://127.0.0.1:" .. PORT .. (os.getenv("DAV_BASE") or "/dav"), user = "u", password = "p" }
 
 local function books(dirpath, skip)
     local out = {}
@@ -70,7 +75,11 @@ local function run(label, list)
     return ok, res
 end
 
-if SCENARIO == "progreso" then
+if SCENARIO == "sin_etag" then
+    return dofile(HERE .. "/sin_etag.lua")({ Cloud = Cloud, conf = conf, sh = sh, ROOT = LOCAL })
+elseif SCENARIO == "carrera" then
+    return dofile(HERE .. "/carrera.lua")({ Cloud = Cloud, conf = conf, sh = sh, PORT = PORT, ROOT = LOCAL })
+elseif SCENARIO == "progreso" then
     return dofile(HERE .. "/progreso.lua")({ Cloud = Cloud, conf = conf, sh = sh, PORT = PORT, ROOT = LOCAL })
 elseif SCENARIO == "lapidas" then
     return dofile(HERE .. "/lapidas.lua")({ Cloud = Cloud, conf = conf, sh = sh, PORT = PORT, ROOT = LOCAL })

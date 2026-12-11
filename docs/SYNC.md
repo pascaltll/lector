@@ -95,12 +95,34 @@ Cada ficha de `biblioteca.json` guarda `progress`, `status`, `read_at` (hora de 
 
 Código: `biblioteca_progress.lua` (decisión pura y estado), `biblioteca_resume.lua` (la pregunta), gancho en `UI:openBook` y `Biblioteca:onReaderReady`. Pruebas: `tests/sync/correr.sh` (14 comprobaciones de progreso, 22 de lápidas).
 
+## Catálogo con varias Boox (diseño cerrado)
+
+**Medido antes de decidir.** Con un gancho que lanza la sincronización de B justo antes de que A escriba, se perdían el progreso y la lápida de B: la carrera era real. Hay cuatro escritores del catálogo en la Boox (`Cloud.sync`, `pushMarks` al cerrar un documento, `syncQueue` cada 20 s con Biblioteca abierta y las operaciones pendientes), así que ocurre incluso con **una sola** Boox.
+
+**Decisión: no dividir en un archivo por libro.** La propuesta inicial (`meta/<clave>.json` + índice) convertía una sincronización de 5 peticiones en cientos (una por libro, o un `PROPFIND` más un ETag local por cada una), cambiaba el formato y obligaba a reescribir cómo Obsidian lee el catálogo, todo para resolver un problema de concurrencia. Se hizo lo que lo resuelve sin eso:
+
+1. **Escritura condicional.** Se lee el catálogo con su `ETag` y se escribe con `If-Match`.
+2. **Fusión de tres vías.** Si responde 412 (otro escribió en medio), se vuelve a leer y se aplican *solo nuestros cambios* (base = lo que leímos, nuestro, el de ahora) sobre lo nuevo, y se reintenta (hasta 6 veces). No hay que repetir efectos secundarios de la sincronización.
+3. **Reglas de la fusión** (`biblioteca_catalog.lua`, pura y probada):
+   - Cada sección (`books`, `study`, `positions`, `annotations`, `epub_marks`, `deleted`, `removed`, `queue`…) se fusiona clave por clave: lo que solo tocó uno se conserva; borrar una clave (restaurar una lápida) también cuenta.
+   - Misma ficha de libro: se parte de la de ahora y se aplican los campos que cambiamos; el grupo de progreso (`progress`, `status`, `read_at`, `read_on`, `read_by`) viaja junto y gana el de `read_at` más reciente.
+   - Mismo valor en otras secciones: gana la hora más reciente (`time`/`at`) y, si no hay, lo nuestro.
+4. **Servidor de la laptop:** sirve el catálogo con `ETag` y rechaza con 412 un `PUT` condicional desfasado. Comprobar y reemplazar es atómico (un candado): 4 escrituras simultáneas con el mismo ETag dan un 201 y tres 412.
+5. **Sin ETag** (un WebDAV que no lo soporte): se escribe como antes, sin protección pero sin romper nada.
+6. **Se rinde** con «no se pudo guardar el catálogo (412)» si el catálogo cambia en los 6 intentos; el archivo nunca queda corrupto.
+
+El formato de `biblioteca.json` no cambia: Obsidian lo sigue leyendo igual.
+
+Pruebas: `tests/sync/correr.sh` (lápidas 22, progreso 14, carreras 8, fusión 11, sin ETag 1) y `node test/server.test.js` del plugin. Las carreras también se ejecutaron contra el servidor real del plugin.
+
+Límite: en una fusión donde dos dispositivos cambian la **misma** lista de subrayados de un documento a la vez, gana la última escritura (no se mezclan los subrayados uno a uno).
+
 ## Orden de trabajo
 
 1. Pruebas automáticas del algoritmo con el arnés (servidor WebDAV mínimo + `Cloud.sync` real) para cada hueco, antes de cambiarlo.
 2. Fallo aislado + catálogo siempre guardado (2).
 3. Lápidas y papelera (1).
-4. ~~Marcas de tiempo (4)~~ hecho; catálogo dividido con ETag (3), pendiente.
+4. ~~Marcas de tiempo (4)~~ hecho; catálogo con varias Boox (3) hecho con ETag y fusión, sin dividirlo.
 5. Segunda dirección por Tailscale (6).
 6. Verificación en la Boox con la laptop real.
 

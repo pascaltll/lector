@@ -24,6 +24,7 @@ local Neo = require("biblioteca_neo")
 local Queue = require("biblioteca_queue")
 local Removed = require("biblioteca_removed")
 local Progress = require("biblioteca_progress")
+local Catalog = require("biblioteca_catalog")
 
 local Dav = require("biblioteca_cloud_dav")
 local joinUrl, dav, ok, locate = Dav.joinUrl, Dav.dav, Dav.ok, Dav.locate
@@ -80,15 +81,6 @@ local function readOrLocate(conf, name)
     return readJson(conf, name)
 end
 
-local function saveCatalog(conf, catalog)
-    local json = rapidjson.encode(catalog, { pretty = true, sort_keys = true })
-    local code = dav(conf, "PUT", joinUrl(conf.url, "Biblioteca") .. "/biblioteca.json", {
-        headers = { ["Content-Type"] = "application/json", ["Content-Length"] = #json },
-        source = ltn12.source.string(json),
-    })
-    if not ok(code) then error("no se pudo guardar el catálogo (" .. code .. ")", 0) end
-end
-
 --- Comprueba la conexión (y crea las carpetas). Devuelve cuántos libros hay en la nube.
 function Cloud.test(conf)
     locate(conf)
@@ -116,12 +108,10 @@ function Cloud.sync(conf, dir, local_books, device, section, queue, rm, prog)
     mkcol(conf, base)
 
     -- catálogo remoto
-    local catalog = { version = 1 }
-    local code, _, body = dav(conf, "GET", root .. "/biblioteca.json")
-    if ok(code) then
-        local okj, data = pcall(rapidjson.decode, body)
-        if okj and type(data) == "table" then catalog = data end
-    end
+    -- (se guarda al final con fusión: si otro escribió mientras tanto, no se pisa)
+    local read = Catalog.read(conf)
+    local catalog = read.found and read.data or { version = 1 }
+    local before = Catalog.copy(catalog)
     if type(catalog[key]) ~= "table" then catalog[key] = {} end
     local books = catalog[key]
 
@@ -231,7 +221,7 @@ function Cloud.sync(conf, dir, local_books, device, section, queue, rm, prog)
 
     catalog.updated = os.time()
     catalog.updated_by = device
-    saveCatalog(conf, catalog)
+    Catalog.commit(conf, before, catalog, read.etag)
 
     local total = 0
     for _ in pairs(remote) do total = total + 1 end
@@ -252,14 +242,16 @@ end
 -- "annotations" (PDF) o "epub_marks" (libros sin páginas fijas).
 function Cloud.pushMarks(conf, key, annotations, deleted, field)
     field = field or "annotations"
-    local catalog = readJson(conf, "biblioteca.json")
+    local read = Catalog.read(conf)
+    local catalog = read.data
     if not catalog.version then error("no se pudo leer el catálogo", 0) end
+    local before = Catalog.copy(catalog)
     if type(catalog[field]) ~= "table" then catalog[field] = {} end
     if type(catalog.deleted) ~= "table" then catalog.deleted = {} end
     -- en los libros, la lista vacía también se guarda: dice que ya no hay ninguno
     catalog[field][key] = (#annotations > 0 or field == "epub_marks") and annotations or nil
     catalog.deleted[key] = (#deleted.ids + #deleted.boox > 0) and deleted or nil
-    saveCatalog(conf, catalog)
+    Catalog.commit(conf, before, catalog, read.etag)
     return { sent = true }
 end
 
@@ -267,8 +259,10 @@ end
 function Cloud.syncQueue(conf, queue)
     local wanted = readOrLocate(conf, "porleer.json")
     local ops = type(wanted.ops) == "table" and wanted.ops or {}
-    local catalog = readJson(conf, "biblioteca.json")
+    local read = Catalog.read(conf)
+    local catalog = read.data
     if not catalog.version then error("no se pudo leer el catálogo", 0) end
+    local before = Catalog.copy(catalog)
     local list, done = Queue.apply(queue.list, ops, queue.applied)
     local published = Queue.publish(list)
     local function text(q, a)
@@ -276,7 +270,7 @@ function Cloud.syncQueue(conf, queue)
     end
     if text(published, done) ~= text(catalog.queue or {}, catalog.queue_applied or {}) then
         catalog.queue, catalog.queue_applied = published, done
-        saveCatalog(conf, catalog)
+        Catalog.commit(conf, before, catalog, read.etag)
     end
     return { url = conf.url, ops = ops }
 end
