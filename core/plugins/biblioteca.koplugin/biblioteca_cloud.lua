@@ -23,6 +23,7 @@ local Marks = require("biblioteca_marks")
 local Neo = require("biblioteca_neo")
 local Queue = require("biblioteca_queue")
 local Removed = require("biblioteca_removed")
+local Progress = require("biblioteca_progress")
 
 local Dav = require("biblioteca_cloud_dav")
 local joinUrl, dav, ok, locate = Dav.joinUrl, Dav.dav, Dav.ok, Dav.locate
@@ -105,7 +106,7 @@ end
 -- los nombres van como "Materia/archivo.pdf").
 -- `rm`: estado de lápidas de esta Boox (ver biblioteca_removed). `result.removal` lo devuelve actualizado.
 -- Devuelve { up = {...nombres}, down = { {path, meta}... }, total = n }.
-function Cloud.sync(conf, dir, local_books, device, section, queue, rm)
+function Cloud.sync(conf, dir, local_books, device, section, queue, rm, prog)
     locate(conf)
     section = section or "libros"
     local key = section == "libros" and "books" or "study"
@@ -182,17 +183,18 @@ function Cloud.sync(conf, dir, local_books, device, section, queue, rm)
         end
         local entry = books[b.name] or {}
         for k, v in pairs(b.meta) do
-            if v ~= nil and k ~= "progress" then entry[k] = v end
-        end
-        -- progreso: se queda el más avanzado
-        if (b.meta.progress or 0) >= (entry.progress or 0) then
-            entry.progress = b.meta.progress
-            entry.status = b.meta.status
-            entry.read_on = device
+            -- el progreso tiene su propia regla (biblioteca_progress)
+            if v ~= nil and k ~= "progress" and k ~= "status" and k ~= "read_at" then entry[k] = v end
         end
         books[b.name] = entry
         ::continue::
     end
+    -- progreso: gana lo leído más recientemente; lo que otro leyó después queda como oferta
+    local alive = {}
+    for _, b in ipairs(local_books) do
+        if not gone[b.name] then alive[#alive + 1] = b end
+    end
+    result.progress = Progress.run(prog or { state = {} }, alive, books, section, device)
 
     -- bajar lo que solo está en la nube
     for name in pairs(remote) do

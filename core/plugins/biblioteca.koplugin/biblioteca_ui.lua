@@ -228,6 +228,11 @@ end
 --- Abre un libro. `page` (desde Notas) siempre va a KOReader, que es donde están los subrayados.
 function UI:openBook(path, page, reader)
     reader = reader or (page and "koreader") or self:readerFor(path)
+    -- otro dispositivo lo leyó después: se ofrece seguir ahí (el lector de Boox guarda su posición aparte)
+    local offer = reader ~= "neo" and not page and require("biblioteca_progress").offer(self.store, path)
+    if offer then
+        return self:askProgress(path, offer, function() self:openBook(path, page, reader) end)
+    end
     if reader == "neo" then
         if self.plugin:openInNeo(path) then
             self.st.neo_open = true -- al volver se refresca el progreso
@@ -360,7 +365,7 @@ end
 -- Las pantallas añaden sus métodos a UI (cada una hace require("biblioteca_ui")).
 package.loaded["biblioteca_ui"] = UI
 for _, screen in ipairs({ "home", "search", "detail", "library", "study", "study_queue", "study_notes",
-    "settings", "settings_screen", "settings_cloud", "trash", "settings_catalogs", "streaming", "browse" }) do
+    "settings", "settings_screen", "settings_cloud", "trash", "resume", "settings_catalogs", "streaming", "browse" }) do
     require("biblioteca_" .. screen)
 end
 

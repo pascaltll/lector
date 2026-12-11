@@ -9,18 +9,13 @@ local UIManager = require("ui/uimanager")
 local Cloud = require("biblioteca_cloud")
 local Jobs = require("biblioteca_jobs")
 local Removed = require("biblioteca_removed")
+local Progress = require("biblioteca_progress")
 local UI = require("biblioteca_ui")
 
 local MAX_ROWS = 12 -- por lista; la papelera no es un explorador
 
 local function nameOf(key) return (key:match("([^/]+)$") or key):gsub("%.%w+$", "") end
 
-local function ago(at)
-    local d = os.time() - at
-    if d < 3600 then return "hace un momento" end
-    if d < 86400 then return string.format("hace %d h", math.floor(d / 3600)) end
-    return string.format("hace %d días", math.floor(d / 86400))
-end
 
 function UI:openTrash()
     local conf = self.store:get("cloud")
@@ -56,7 +51,7 @@ function UI:showTrash(items)
 
     local restorable, laptop, held, here = {}, {}, {}, {}
     for _, it in ipairs(items) do
-        local label = string.format("%s · %s", it.title, ago(it.at))
+        local label = string.format("%s · %s", it.title, Progress.ago(it.at))
         if it.source == "laptop" then
             laptop[#laptop + 1] = { text = label .. " · en la papelera de Obsidian", enabled = false }
         else

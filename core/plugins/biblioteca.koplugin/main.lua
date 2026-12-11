@@ -256,6 +256,18 @@ function Biblioteca:onReaderReady()
             end
         end)
     end
+    local jump = state.jump
+    state.jump = nil
+    if jump and self.ui.document and self.ui.document.file == jump.path then
+        UIManager:nextTick(function() -- «seguir donde lo dejó otro dispositivo»
+            if self.ui.rolling then
+                self.ui:handleEvent(Event:new("GotoPercent", jump.progress * 100))
+            elseif self.ui.paging then
+                local pages = self.ui.document:getPageCount()
+                self.ui:handleEvent(Event:new("GotoPage", math.max(1, math.min(pages, math.floor(jump.progress * pages + 0.5)))))
+            end
+        end)
+    end
     local path = state.check_slides
     state.check_slides = nil
     local doc = self.ui.document

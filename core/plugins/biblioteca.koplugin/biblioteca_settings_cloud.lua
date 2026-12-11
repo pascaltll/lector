@@ -144,8 +144,9 @@ function UI:syncCloud()
     self:refresh("ui")
     local device = Device.model or "Boox"
     local rm = require("biblioteca_removed").snapshot(self.store)
+    local prog = require("biblioteca_progress").snapshot(self.store)
     NetworkMgr:runWhenOnline(function()
-        Jobs.run(function() return Cloud.sync(conf, dir, books, device, section, queue, rm) end, function(res, err)
+        Jobs.run(function() return Cloud.sync(conf, dir, books, device, section, queue, rm, prog) end, function(res, err)
             self.st.syncing = false
             local w = self:live()
             if not res then

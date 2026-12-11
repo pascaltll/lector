@@ -70,7 +70,9 @@ local function run(label, list)
     return ok, res
 end
 
-if SCENARIO == "lapidas" then
+if SCENARIO == "progreso" then
+    return dofile(HERE .. "/progreso.lua")({ Cloud = Cloud, conf = conf, sh = sh, PORT = PORT, ROOT = LOCAL })
+elseif SCENARIO == "lapidas" then
     return dofile(HERE .. "/lapidas.lua")({ Cloud = Cloud, conf = conf, sh = sh, PORT = PORT, ROOT = LOCAL })
 elseif SCENARIO == "base" then
     run("1. primera sincronización", books(LOCAL))

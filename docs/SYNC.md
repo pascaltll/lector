@@ -80,12 +80,27 @@ Pruebas: `tests/sync/correr.sh` (22 comprobaciones con dos Boox y la laptop: qui
 
 Sin verificar aún en dispositivos reales: la pantalla de la papelera en la Boox y el plugin nuevo en tu Obsidian (el `build` deja el resultado en `dist/`, no toca tu vault).
 
+## Progreso de lectura (diseño cerrado)
+
+Cada ficha de `biblioteca.json` guarda `progress`, `status`, `read_at` (hora de la lectura), `read_on` (nombre, para mostrar) y `read_by` (id único de esa Boox; dos Boox del mismo modelo se llaman igual).
+
+- **Se sube** solo si aquí *te moviste* (cambio de ≥ 0,5 %) desde lo último acordado. Abrir un libro en el 0 % nunca pisa el 80 % de otro lado, y volver a leer desde el principio sí baja el progreso si es más reciente.
+- **No se aplica en silencio.** Si otro dispositivo leyó después y la diferencia es de ≥ 3 %, queda una *oferta*; al abrir el libro se pregunta «en <dispositivo> leíste este libro hace 2 h, hasta el 60 %. Aquí vas por el 0 %» con «Seguir en el 60 %» / «Quedarme en el 0 %». Tocar fuera cuenta como quedarse. Sea cual sea la respuesta, no se vuelve a preguntar por esa lectura.
+- **Si los dos leyeron sin sincronizar**, gana la hora más reciente.
+- **El salto** lo hace `main.lua` con el libro ya abierto (`GotoPercent` / `GotoPage`), por lo que sirve con cualquier formato, también PDF nunca abiertos. Escribir `last_percent` en el archivo de ajustes del libro no funcionó en esta versión de KOReader.
+- No hay oferta en libros que se abren con el lector de Boox (guarda su posición aparte).
+- **Migración:** las fichas antiguas no tienen `read_at`: nunca generan ofertas, y la primera Boox que lea el libro las reemplaza. Una ficha antigua con más progreso que el local se pierde esa vez.
+- Los PDF con la laptop siguen con su lógica de páginas (`biblioteca_position.lua`).
+- Estado por Boox (`progress_state`): crece con una entrada por libro leído; no se poda al borrar el libro.
+
+Código: `biblioteca_progress.lua` (decisión pura y estado), `biblioteca_resume.lua` (la pregunta), gancho en `UI:openBook` y `Biblioteca:onReaderReady`. Pruebas: `tests/sync/correr.sh` (14 comprobaciones de progreso, 22 de lápidas).
+
 ## Orden de trabajo
 
 1. Pruebas automáticas del algoritmo con el arnés (servidor WebDAV mínimo + `Cloud.sync` real) para cada hueco, antes de cambiarlo.
 2. Fallo aislado + catálogo siempre guardado (2).
 3. Lápidas y papelera (1).
-4. Marcas de tiempo (4) y catálogo dividido con ETag (3).
+4. ~~Marcas de tiempo (4)~~ hecho; catálogo dividido con ETag (3), pendiente.
 5. Segunda dirección por Tailscale (6).
 6. Verificación en la Boox con la laptop real.
 

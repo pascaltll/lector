@@ -12,6 +12,7 @@ local Cloud = require("biblioteca_cloud")
 local Jobs = require("biblioteca_jobs")
 local Queue = require("biblioteca_queue")
 local Removed = require("biblioteca_removed")
+local Progress = require("biblioteca_progress")
 
 local Auto = {}
 local MIN_GAP = 60 -- segundos entre dos intentos, salvo al cerrar un documento
@@ -28,7 +29,7 @@ function Auto.books(store, section)
             name = name, path = it.path,
             meta = { title = it.title, authors = it.authors, source_id = it.source_id,
                 id = it.source_id and it.id or nil, format = it.format, cover_url = it.cover_url,
-                progress = math.floor((it.pct or 0) * 1000 + 0.5) / 1000, status = it.state },
+                progress = math.floor((it.pct or 0) * 1000 + 0.5) / 1000, status = it.state, read_at = it.read_at },
         }
     end
     return books
@@ -44,6 +45,7 @@ end
 
 function Auto.save(store, section, res)
     Removed.save(store, res, section)
+    Progress.save(store, res)
     if res.queue_ops then res.queued = Queue.receive(store, res.queue_ops) end
     for _, d in ipairs(res.down) do
         local m = d.meta or {}
@@ -65,7 +67,7 @@ function Auto.start(store, state, force)
     for _, section in ipairs({ "estudio", "libros" }) do
         local dir = store:downloadDir(section == "estudio" and "estudio" or "lectura")
         util.makePath(dir)
-        sections[#sections + 1] = { name = section, dir = dir, books = Auto.books(store, section), rm = Removed.snapshot(store),
+        sections[#sections + 1] = { name = section, dir = dir, books = Auto.books(store, section), rm = Removed.snapshot(store), prog = Progress.snapshot(store),
             queue = section == "estudio" and Queue.snapshot(store) or nil }
     end
     local device = Device.model or "Boox"
@@ -73,7 +75,7 @@ function Auto.start(store, state, force)
     state.auto_job = Jobs.run(function()
         local out = {}
         for _, s in ipairs(sections) do
-            out[s.name] = Cloud.sync(conf, s.dir, s.books, device, s.name, s.queue, s.rm)
+            out[s.name] = Cloud.sync(conf, s.dir, s.books, device, s.name, s.queue, s.rm, s.prog)
         end
         return out
     end, function(res, err)

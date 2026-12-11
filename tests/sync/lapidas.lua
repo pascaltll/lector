@@ -24,7 +24,7 @@ return function(E)
         end
         local rm = Removed.snapshot(d.store)
         local c = { url = conf.url, user = "u", password = "p", lector_id = lap and "L" or nil }
-        local ok, res = pcall(Cloud.sync, c, d.dir, books, d.name, "libros", nil, rm)
+        local ok, res = pcall(Cloud.sync, c, d.dir, books, d.name, "libros", nil, rm, { state = {}, device_id = d.name })
         if ok then Removed.save(d.store, res) end
         return ok, res
     end
