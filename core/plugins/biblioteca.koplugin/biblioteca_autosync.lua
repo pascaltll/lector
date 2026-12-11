@@ -70,7 +70,7 @@ function Auto.start(store, state, force)
     end, function(res, err)
         state.syncing, state.auto_job = false, nil
         local w = state.widget
-        local new_files, pages, marks, queued = 0, 0, 0, 0
+        local new_files, pages, marks, queued, failed = 0, 0, 0, 0, 0
         if res then
             for _, s in ipairs(sections) do
                 local r = res[s.name]
@@ -79,6 +79,7 @@ function Auto.start(store, state, force)
                 pages = pages + (r.positions and r.positions.received or 0)
                 marks = marks + (r.marks or 0)
                 queued = queued + (r.queued or 0)
+                failed = failed + #(r.failed or {})
             end
         else
             logger.info("Biblioteca: sincronización automática no disponible:", err)
@@ -87,7 +88,11 @@ function Auto.start(store, state, force)
             w._lib = nil
             w:refresh("ui")
         end
-        if new_files + pages + marks > 0 then
+        if failed > 0 then
+            UIManager:show(Notification:new{
+                text = string.format("No se pudieron sincronizar %d archivos; se reintentará", failed),
+            })
+        elseif new_files + pages + marks > 0 then
             UIManager:show(Notification:new{
                 text = string.format("De tu laptop: %d archivos, %d páginas, %d subrayados", new_files, pages, marks),
             })

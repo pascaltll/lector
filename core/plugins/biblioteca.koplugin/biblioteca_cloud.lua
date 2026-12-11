@@ -138,7 +138,7 @@ function Cloud.sync(conf, dir, local_books, device, section, queue)
         return base .. "/" .. table.concat(parts, "/")
     end
     local made = {}
-    local result = { up = {}, down = {} }
+    local result = { up = {}, down = {}, failed = {} }
     local here = {}
 
     -- subir lo que solo está en la Boox
@@ -147,8 +147,13 @@ function Cloud.sync(conf, dir, local_books, device, section, queue)
         if not remote[b.name] then
             local folder = b.name:match("^(.+)/[^/]+$")
             if folder and not made[folder] then mkcol(conf, remoteUrl(folder)); made[folder] = true end
-            put(conf, remoteUrl(b.name), b.path)
-            result.up[#result.up + 1] = b.name
+            -- un archivo que falla no detiene a los demás: se cuenta y se reintenta la próxima vez
+            local sent, err = pcall(put, conf, remoteUrl(b.name), b.path)
+            if sent then
+                result.up[#result.up + 1] = b.name
+            else
+                result.failed[#result.failed + 1] = { name = b.name, error = tostring(err) }
+            end
         end
         local entry = books[b.name] or {}
         for k, v in pairs(b.meta) do
@@ -169,8 +174,12 @@ function Cloud.sync(conf, dir, local_books, device, section, queue)
             local path = dir .. "/" .. name
             local folder = path:match("^(.+)/[^/]+$")
             if folder then lfs.mkdir(folder) end
-            get(conf, remoteUrl(name), path)
-            result.down[#result.down + 1] = { path = path, meta = books[name] or {} }
+            local got, err = pcall(get, conf, remoteUrl(name), path)
+            if got then
+                result.down[#result.down + 1] = { path = path, meta = books[name] or {} }
+            else
+                result.failed[#result.failed + 1] = { name = name, error = tostring(err) }
+            end
         end
     end
 
