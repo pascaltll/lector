@@ -21,11 +21,12 @@ class Assets {
         System.loadLibrary(BuildConfig.SEVENZIP_LIB)
     }
 
-    /* Los archivos se vuelven a extraer cuando cambia la versión de la app, y solo
-       se da por hecho si la extracción terminó entera. */
+    /* Los archivos se vuelven a extraer en cada instalación de la app (también si se
+       recompila con el mismo número de versión), y solo se da por hecho si la
+       extracción terminó entera. */
     fun extract(activity: Activity): Boolean {
         val done = File(activity.filesDir, "lector-build")
-        val build = BuildConfig.VERSION_CODE.toString()
+        val build = activity.packageManager.getPackageInfo(activity.packageName, 0).lastUpdateTime.toString()
         return if (!done.exists() || done.readText() != build) {
             val startTime = System.nanoTime()
             val result = bootstrap(activity)
