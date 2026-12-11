@@ -106,6 +106,7 @@ function Biblioteca:init()
     Eink.setLevel(function() return store:get("eink_level", "equilibrada") end)
     local Sleep = require("biblioteca_sleep")
     Sleep.apply(Sleep.style(store))
+    UIManager:scheduleIn(20, function() require("biblioteca_update").daily(store) end)
     Boox.install() -- refrescos con limpieza → refresco completo de Boox
     -- Los avisos, confirmaciones y menús del propio KOReader, con nuestro estilo.
     Dialogs.install(prepareTheme, function() return store:get("restyle_koreader", true) end)

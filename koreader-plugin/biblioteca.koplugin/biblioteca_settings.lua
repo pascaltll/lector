@@ -99,6 +99,12 @@ function UI:page_settings(bodyH)
                 and "Configurado: límite de consultas ampliado"
                 or "Sin token: 10 búsquedas por minuto", function() self:askToken() end },
         } },
+        { "LA APP", {
+            { "Actualizaciones", (function()
+                local v = require("biblioteca_update").current()
+                return v and ("Versión " .. v.version .. " · toca para buscar otra") or "Instalación suelta del plugin"
+            end)(), function() require("biblioteca_update").check(self.store) end },
+        } },
         { "ARCHIVOS", {
             { study and "Carpeta de Estudio" or "Carpeta de Lectura", self.store:downloadDir(), function() self:chooseDir() end },
             { "Nube (WebDAV)", self.store:get("cloud") and self.store:get("cloud").url

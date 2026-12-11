@@ -22,7 +22,7 @@ class AbrirActivity : Activity() {
         StrictMode.setVmPolicy(StrictMode.VmPolicy.Builder().build())
         MarcasNeo.guardar(this) // lo subrayado en NeoReader desde la última vez
         val uri = Uri.parse("file:///biblioteca/abrir/" + System.currentTimeMillis())
-        val abierto = listOf("org.koreader.launcher", "org.koreader.launcher.fdroid").any { pkg ->
+        val abierto = listOf("dev.boox.lector", "dev.boox.lector.dev", "org.koreader.launcher", "org.koreader.launcher.fdroid").any { pkg ->
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, uri).apply {
                     setClassName(pkg, "org.koreader.launcher.MainActivity")
