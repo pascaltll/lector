@@ -17,6 +17,7 @@ local VerticalGroup = require("ui/widget/verticalgroup")
 local util = require("util")
 local Cloud = require("biblioteca_cloud")
 local Lector = require("biblioteca_lector")
+local Auto = require("biblioteca_autosync")
 local MultiInputDialog = require("ui/widget/multiinputdialog")
 local Jobs = require("biblioteca_jobs")
 local Reading = require("biblioteca_reading")
@@ -431,17 +432,7 @@ function UI:syncCloud()
     local dir = self.store:downloadDir()
     util.makePath(dir)
     local section = self.store:isStudy() and "estudio" or "libros"
-    local books = {}
-    for _, it in ipairs(self.store:library()) do
-        local name = it.path:match("([^/]+)$")
-        if section == "estudio" then name = (it.subject or "General") .. "/" .. name end
-        books[#books + 1] = {
-            name = name, path = it.path,
-            meta = { title = it.title, authors = it.authors, source_id = it.source_id,
-                id = it.source_id and it.id or nil, format = it.format, cover_url = it.cover_url,
-                progress = math.floor((it.pct or 0) * 1000 + 0.5) / 1000, status = it.state },
-        }
-    end
+    local books = Auto.books(self.store, section)
     self.st.syncing = true
     self:refresh("ui")
     local device = Device.model or "Boox"
@@ -452,13 +443,7 @@ function UI:syncCloud()
             if not res then
                 UIManager:show(InfoMessage:new{ text = "No se pudo sincronizar:\n" .. tostring(err) })
             else
-                for _, d in ipairs(res.down) do
-                    local m = d.meta or {}
-                    self.store:addRecord(d.path, m, { label = m.format or (d.path:match("%.(%w+)$") or ""):upper() })
-                end
-                local all_last = self.store:get("cloud_last_by", {})
-                all_last[section] = { time = os.time(), up = #res.up, down = #res.down, total = res.total }
-                self.store:set("cloud_last_by", all_last)
+                Auto.save(self.store, section, res)
                 local text = string.format("Nube: %d subidos, %d bajados", #res.up, #res.down)
                 local pos = res.positions
                 if pos and pos.received + pos.sent > 0 then

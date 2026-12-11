@@ -1,0 +1,99 @@
+--[[--
+Sincroniza solo con la laptop al abrir Biblioteca y al cerrar un documento.
+Es silencioso: si la laptop no está, no molesta; solo avisa si llegó algo.
+--]]
+local Device = require("device")
+local NetworkMgr = require("ui/network/manager")
+local Notification = require("ui/widget/notification")
+local UIManager = require("ui/uimanager")
+local logger = require("logger")
+local util = require("util")
+local Cloud = require("biblioteca_cloud")
+local Jobs = require("biblioteca_jobs")
+
+local Auto = {}
+local MIN_GAP = 60 -- segundos entre dos intentos, salvo al cerrar un documento
+
+--- Lo que hay en la Boox en una sección ("libros" o "estudio"), como lo pide Cloud.sync.
+function Auto.books(store, section)
+    local books = {}
+    for _, it in ipairs(store:library(section == "estudio" and "estudio" or "lectura")) do
+        local name = it.path:match("([^/]+)$")
+        if section == "estudio" then name = (it.subject or "General") .. "/" .. name end
+        books[#books + 1] = {
+            name = name, path = it.path,
+            meta = { title = it.title, authors = it.authors, source_id = it.source_id,
+                id = it.source_id and it.id or nil, format = it.format, cover_url = it.cover_url,
+                progress = math.floor((it.pct or 0) * 1000 + 0.5) / 1000, status = it.state },
+        }
+    end
+    return books
+end
+
+--- Guarda lo que dejó una sincronización: fichas de lo bajado y fecha.
+function Auto.save(store, section, res)
+    for _, d in ipairs(res.down) do
+        local m = d.meta or {}
+        store:addRecord(d.path, m, { label = m.format or (d.path:match("%.(%w+)$") or ""):upper() })
+    end
+    local all_last = store:get("cloud_last_by", {})
+    all_last[section] = { time = os.time(), up = #res.up, down = #res.down, total = res.total }
+    store:set("cloud_last_by", all_last)
+end
+
+function Auto.start(store, state, force)
+    local conf = store:get("cloud")
+    -- Solo con la laptop vinculada: nunca usa datos ni nubes de terceros sin pedirlo.
+    if not conf or not conf.lector_id or state.syncing or not NetworkMgr:isConnected() then return end
+    if not force and os.time() - (state.auto_last or 0) < MIN_GAP then return end
+    state.auto_last = os.time()
+
+    local sections = {}
+    for _, section in ipairs({ "estudio", "libros" }) do
+        local dir = store:downloadDir(section == "estudio" and "estudio" or "lectura")
+        util.makePath(dir)
+        sections[#sections + 1] = { name = section, dir = dir, books = Auto.books(store, section) }
+    end
+    local device = Device.model or "Boox"
+    state.syncing = true
+    state.auto_job = Jobs.run(function()
+        local out = {}
+        for _, s in ipairs(sections) do
+            out[s.name] = Cloud.sync(conf, s.dir, s.books, device, s.name)
+        end
+        return out
+    end, function(res, err)
+        state.syncing, state.auto_job = false, nil
+        local w = state.widget
+        local new_files, pages = 0, 0
+        if res then
+            for _, s in ipairs(sections) do
+                local r = res[s.name]
+                Auto.save(store, s.name, r)
+                new_files = new_files + #r.down
+                pages = pages + (r.positions and r.positions.received or 0)
+            end
+        else
+            logger.info("Biblioteca: sincronización automática no disponible:", err)
+        end
+        if w and (new_files + pages > 0 or w.screen == "library") then
+            w._lib = nil
+            w:refresh("ui")
+        end
+        if new_files + pages > 0 then
+            UIManager:show(Notification:new{
+                text = string.format("De tu laptop: %d archivos nuevos, %d páginas al día", new_files, pages),
+            })
+        end
+    end)
+end
+
+--- Antes de abrir un documento: que la sincronización no escriba sus datos a la vez.
+function Auto.cancel(state)
+    if state.auto_job then
+        state.auto_job:cancel()
+        state.auto_job, state.syncing, state.auto_last = nil, false, nil
+    end
+end
+
+return Auto

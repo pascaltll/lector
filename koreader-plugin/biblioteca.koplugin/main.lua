@@ -22,6 +22,7 @@ local Footer = require("biblioteca_footer")
 local Boox = require("biblioteca_boox")
 local Eink = require("biblioteca_eink")
 require("biblioteca_options") -- ajustes avanzados de página y texto
+local Auto = require("biblioteca_autosync")
 local _ = require("gettext")
 
 -- KOReader crea una instancia del plugin en el explorador y otra en cada
@@ -144,6 +145,18 @@ function Biblioteca:showFromLauncher(mode)
     else
         self:onShowBiblioteca()
     end
+    self:autoSync(2)
+end
+
+--- Sincronizar solo, un momento después de mostrar la pantalla.
+function Biblioteca:autoSync(delay)
+    UIManager:scheduleIn(delay, function()
+        local ReaderUI = package.loaded["apps/reader/readerui"]
+        if ReaderUI and ReaderUI.instance then return end -- ya está leyendo otra cosa
+        local closed = state.doc_closed
+        state.doc_closed = nil
+        Auto.start(store, state, closed)
+    end)
 end
 
 --- Salir de Biblioteca: a la pantalla de inicio de la Boox. KOReader sigue abierto
@@ -324,6 +337,8 @@ function Biblioteca:onResume()
     local request = launcherRequest()
     if request then
         UIManager:scheduleIn(0.5, function() self:showFromLauncher(request) end)
+    elseif not self.ui.document then
+        self:autoSync(5) -- al despertar, la Wi-Fi tarda unos segundos
     end
 end
 
@@ -336,6 +351,7 @@ function Biblioteca:openInNeo(path)
 end
 
 function Biblioteca:openFile(path, page)
+    Auto.cancel(state)
     state.return_after_read = true -- al cerrar el libro, volver a Biblioteca
     state.goto_page = page and { path = path, page = page } or nil -- desde Notas: ir al subrayado
     -- La primera vez que se abre un PDF/DjVu: los escaneados (en los dos espacios) con su
@@ -401,6 +417,7 @@ function Biblioteca:applyRefreshProfile()
 end
 
 function Biblioteca:onCloseDocument()
+    state.doc_closed = true
     if state.user_refresh ~= nil then
         UIManager.FULL_REFRESH_COUNT = state.user_refresh
         state.user_refresh, state.refresh_kind = nil, nil
