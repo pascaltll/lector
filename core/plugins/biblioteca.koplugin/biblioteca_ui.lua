@@ -162,6 +162,7 @@ function UI:onCloseWidget() self.closed = true; if self.st.widget == self then s
 
 function UI:back()
     if self.screen == "detail" then self:go(self.detail.from)
+    elseif self.screen == "browse" then self:browseUp()
     elseif self.screen ~= "home" then self:go("home")
     else self.plugin:leave() end -- Biblioteca es la pantalla de inicio: salir a la de la Boox
 end
@@ -176,7 +177,9 @@ function UI:onSwipe(_, ges)
 end
 
 function UI:turn(d)
-    if self.screen == "results" and self.st.results then
+    if self.screen == "browse" then
+        self:browseTurn(d)
+    elseif self.screen == "results" and self.st.results then
         local pages = math.max(1, math.ceil(#self:visibleResults() / 8))
         local p = math.max(1, math.min(pages, (self.st.page or 1) + d))
         if p ~= self.st.page then self.st.page = p; self:refresh(Eink.page(true)) end
@@ -190,7 +193,7 @@ end
 --- ¿La pantalla actual muestra portadas reales (imágenes en color, dejan más restos)?
 function UI:hasImages()
     local s = self.screen
-    if s == "results" or s == "detail" then return true end
+    if s == "results" or s == "detail" or s == "browse" then return true end
     return not self.store:isStudy() and (s == "home" or s == "library")
 end
 
@@ -267,6 +270,7 @@ function UI:nav()
     local h, sep = px(NAV), thin(1)
     local active = self.screen == "detail" and self.detail.from or self.screen
     if active == "subject" then active = "home" end
+    if active == "browse" then active = "results" end
     local tabs = self:M().tabs
     local n = #tabs
     local cw = math.floor((W - (n - 1) * sep) / n)
@@ -356,7 +360,7 @@ end
 -- Las pantallas añaden sus métodos a UI (cada una hace require("biblioteca_ui")).
 package.loaded["biblioteca_ui"] = UI
 for _, screen in ipairs({ "home", "search", "detail", "library", "study", "study_queue", "study_notes",
-    "settings", "settings_screen", "settings_cloud", "settings_catalogs", "streaming" }) do
+    "settings", "settings_screen", "settings_cloud", "settings_catalogs", "streaming", "browse" }) do
     require("biblioteca_" .. screen)
 end
 

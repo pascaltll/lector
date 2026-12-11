@@ -91,4 +91,12 @@ Probado con Komga, Kavita y Calibre reales (contenedores en la laptop, de uno en
 - **Streaming de cómics (OPDS-PSE)**: el enlace `http://vaemendis.net/opds-pse/stream` trae `{pageNumber}` y el total de páginas (el prefijo del espacio de nombres cambia: `pse:`, `p5:`). Kavita y Komga numeran desde 0. Visor propio (`biblioteca_streaming.lua`): baja cada página en un proceso aparte, prepara las 2 siguientes, borra todo al cerrar y recuerda la última página. Kavita guarda además el progreso por su cuenta al pedir las imágenes.
 - Formato de imagen: se decide por los primeros bytes del archivo (el lector de imágenes usa la extensión).
 
-Pendiente: progreso hacia Komga (`lastRead`), zoom en el visor, navegar carpetas del catálogo (fase C).
+## Explorar catálogos (fase C)
+
+Entrada: Inicio › «Mis catálogos ›» (junto a Descubrir) y «Explorar ›» en los resultados de Buscar. Pantalla `browse` (`biblioteca_browse.lua`):
+- Carpetas en lista, libros en la misma cuadrícula que la búsqueda (`UI:bookGrid`), migas de pan y «‹ Subir» (también el botón atrás). Subir no vuelve a pedir la carpeta.
+- Cada carpeta se pide en un proceso aparte (`Opds.browse`). Si el servidor anuncia `rel="next"` (probado con Calibre a 2 por página), la página siguiente se añade sola al llegar a la última.
+- Un error muestra el motivo y «Reintentar». La ficha de un libro vuelve a la misma carpeta.
+- Probado: Komga (raíz › All series › serie › libro, con progreso de streaming), Calibre con Digest (categorías, Newest paginado, error con el servidor apagado).
+
+Pendiente: progreso hacia Komga (`lastRead`), zoom en el visor, portadas en la lista de carpetas, buscar dentro de una carpeta.

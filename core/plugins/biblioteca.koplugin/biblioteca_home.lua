@@ -217,6 +217,7 @@ function UI:discoverBlock()
     for _, d in ipairs(list) do
         ps[#ps + 1] = pill(d[1], false, function() self:search(d[2]) end)
     end
+    ps[#ps + 1] = pill("Mis catálogos ›", true, function() self:exploreCatalogs() end)
     return col(label("DESCUBRIR"), vs(8), flow(ps, self.CW))
 end
 

@@ -13,7 +13,7 @@ local Sources = require("biblioteca_sources")
 local Kit = require("biblioteca_kit")
 local BLACK, MUTED, SOFT, px, thin, tap = Kit.BLACK, Kit.MUTED, Kit.SOFT, Kit.px, Kit.thin, Kit.tap
 local col, row, vs, gap, vgap, rule, box = Kit.col, Kit.row, Kit.vs, Kit.gap, Kit.vgap, Kit.rule, Kit.box
-local txt, para, pill, flow, measure, langName, shortAuthor = Kit.txt, Kit.para, Kit.pill, Kit.flow, Kit.measure, Kit.langName, Kit.shortAuthor
+local txt, para, pill, flow, measure, langName, shortAuthor, button = Kit.txt, Kit.para, Kit.pill, Kit.flow, Kit.measure, Kit.langName, Kit.shortAuthor, Kit.button
 local UI = require("biblioteca_ui")
 
 ----------------------------------------------------------------- Buscar
@@ -123,7 +123,9 @@ function UI:page_results(bodyH)
         return items
     end
     if not st.results then
-        add(vs(60), para("Escribe arriba qué quieres leer.", "serif", 22, CW, nil, { align = "center" }))
+        add(vs(60), para("Escribe arriba qué quieres leer.", "serif", 22, CW, nil, { align = "center" }), vs(24),
+            para("O explora tus catálogos (Komga, Kavita, Calibre…) carpeta por carpeta.", "sans", 14, CW, nil, { align = "center", color = MUTED }), vs(14),
+            button("Explorar catálogos", function() self:exploreCatalogs() end, { w = CW, h = px(52), size = 16 }))
         return items
     end
 
@@ -137,6 +139,7 @@ function UI:page_results(bodyH)
                 function() st.filter, st.page = s.id, 1; self:refresh("ui") end)
         end
     end
+    ps[#ps + 1] = pill("Explorar ›", false, function() self:exploreCatalogs() end)
     add(flow(ps, CW))
     if #st.errors > 0 then
         add(vs(8), para("No respondió " .. table.concat(st.errors, "; "), "sans", 12, CW, px(32), { color = MUTED }))
@@ -151,7 +154,17 @@ function UI:page_results(bodyH)
         return items
     end
 
-    -- cuadrícula 4 × 2
+    local pages = math.max(1, math.ceil(#list / 8))
+    st.page = math.max(1, math.min(pages, st.page or 1))
+    self:bookGrid(add, items, list, st.page, bodyH, "results")
+    add(vgap(bodyH - measure(items) - px(52)), self:pager(st.page, pages))
+    return items
+end
+
+--- Cuadrícula de 4 × 2 portadas con la página `page` de `list`. `from`: pantalla a la que
+-- vuelve la ficha del libro. Añade las filas a `items` (con `add`).
+function UI:bookGrid(add, items, list, page, bodyH, from)
+    local CW = self.CW
     local study = self.store:isStudy()
     local pagerH = px(52)
     local g, rg = px(16), px(18)
@@ -159,12 +172,10 @@ function UI:page_results(bodyH)
     local tH = math.floor(px(14) * 1.2) * 2 + px(6) + px(12) * 1.3 + px(4)
     local cellH = math.floor((bodyH - measure(items) - pagerH - rg - px(8)) / 2)
     local ch = math.min(math.floor(cw * 1.5), cellH - tH)
-    local pages = math.max(1, math.ceil(#list / 8))
-    st.page = math.max(1, math.min(pages, st.page or 1))
     for r = 0, 1 do
         local cells = { align = "top" }
         for c = 1, 4 do
-            local b = list[(st.page - 1) * 8 + r * 4 + c]
+            local b = list[(page - 1) * 8 + r * 4 + c]
             if c > 1 then cells[#cells + 1] = gap(g) end
             if b then
                 local have = self.store:findRecord(b)
@@ -174,7 +185,7 @@ function UI:page_results(bodyH)
                     have and txt("✓ En tu biblioteca", "sansb", 12, { max_width = cw })
                         or (study and self.store:inQueue(b)) and txt("✓ En Por leer", "sansb", 12, { color = Kit.ACCENT, max_width = cw })
                         or txt(shortAuthor(b), "sans", 12, { color = MUTED, max_width = cw })
-                ), { valign = "top" }), function() self:openDetail(b, "results") end,
+                ), { valign = "top" }), function() self:openDetail(b, from) end,
                     study and function() self:toggleQueue(b) end or nil)
             else
                 cells[#cells + 1] = gap(cw)
@@ -183,8 +194,6 @@ function UI:page_results(bodyH)
         if r == 1 then add(vgap(rg)) end
         add(HorizontalGroup:new(cells))
     end
-    add(vgap(bodyH - measure(items) - pagerH), self:pager(st.page, pages))
-    return items
 end
 
 function UI:pager(page, pages)

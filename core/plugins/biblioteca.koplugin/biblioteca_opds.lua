@@ -262,7 +262,7 @@ end
 --- Entradas Atom (OPDS 1.x). Devuelve los libros y las carpetas (series, autores…):
 -- direcciones de catálogos que contienen más libros.
 function O.booksFromAtom(feed, base, source_id)
-    local books, folders, seen_books = {}, {}, {}
+    local books, folders, subs, seen_books = {}, {}, {}, {}
     for _, entry in ipairs((feed.feed or feed).entry or {}) do
         local formats, seen, cover, thumb, folder, stream = {}, {}, nil, nil, nil, nil
         for _, link in ipairs(entry.link or {}) do
@@ -283,7 +283,10 @@ function O.booksFromAtom(feed, base, source_id)
                 end
             end
         end
-        if #formats == 0 and not stream and folder then folders[#folders + 1] = folder end
+        if #formats == 0 and not stream and folder then
+            folders[#folders + 1] = folder
+            subs[#subs + 1] = { title = cleanTitle(plain(entry.title)), url = folder }
+        end
         local authors = joinNames(entry.author or {})
         local language = text(entry["dcterms:language"] or entry["dc:language"])
         local date = ""
@@ -303,14 +306,17 @@ function O.booksFromAtom(feed, base, source_id)
         }, formats)
         if book and not sameAs(seen_books, book) then books[#books + 1] = book end
     end
-    return books, folders
+    return books, folders, subs
 end
 
 --- Publicaciones OPDS 2.0 (JSON). Devuelve los libros y las carpetas, como booksFromAtom.
 function O.booksFromJSON(feed, base, source_id)
-    local books, folders = {}, {}
+    local books, folders, subs = {}, {}, {}
     for _, nav in ipairs(feed.navigation or {}) do
-        if nav.href then folders[#folders + 1] = absolute(base, nav.href) end
+        if nav.href then
+            folders[#folders + 1] = absolute(base, nav.href)
+            subs[#subs + 1] = { title = plain(nav.title or ""), url = folders[#folders] }
+        end
     end
     for _, pub in ipairs(feed.publications or {}) do
         local meta = pub.metadata or {}
@@ -343,7 +349,7 @@ function O.booksFromJSON(feed, base, source_id)
         }, formats)
         if book then books[#books + 1] = book end
     end
-    return books, folders
+    return books, folders, subs
 end
 
 ---------------------------------------------------------------- fuente para el buscador
@@ -355,6 +361,28 @@ local function read(url, source_id)
     if not feed then return nil, kind end
     if kind == "json" then return O.booksFromJSON(feed, url, source_id) end
     return O.booksFromAtom(feed, url, source_id)
+end
+
+--- Dirección de la página siguiente de un catálogo largo (rel="next"), o nil.
+local function nextPage(feed, kind, base)
+    local links = kind == "json" and feed.links or (feed.feed or feed).link or {}
+    for _, link in ipairs(links) do
+        for _, rel in ipairs(asList(link.rel)) do
+            if rel == "next" and link.href then return absolute(base, link.href) end
+        end
+    end
+end
+
+--- Una página del catálogo para explorarlo: { title, folders = {{title, url}}, books, next }.
+function O.browse(cat, url)
+    local feed, kind = O.fetch(url)
+    if not feed then return nil, kind end
+    local source_id = "opds-" .. cat.id
+    local books, _, subs
+    if kind == "json" then books, _, subs = O.booksFromJSON(feed, url, source_id)
+    else books, _, subs = O.booksFromAtom(feed, url, source_id) end
+    local title = kind == "json" and text((feed.metadata or {}).title) or text((feed.feed or feed).title)
+    return { title = plain(title), folders = subs, books = books, next = nextPage(feed, kind, url) }
 end
 
 function O.source(cat)
