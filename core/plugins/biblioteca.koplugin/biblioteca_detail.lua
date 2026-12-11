@@ -134,6 +134,8 @@ function UI:page_detail(bodyH)
         add(self:dlCard(dl, CW, false))
     elseif not b.formats then
         add(box(CW, px(56), txt("Buscando archivos disponibles…", "sans", 15, { color = MUTED }), { border = thin(1.5), align = "center" }))
+    elseif #b.formats == 0 and b.stream then
+        -- solo se puede leer por streaming
     elseif #b.formats == 0 then
         add(para(b.error and ("No se pudo consultar: " .. b.error)
             or "Este libro no tiene archivos descargables (puede estar solo en préstamo).", "sans", 15, CW, nil, { color = MUTED }))
@@ -165,6 +167,16 @@ function UI:page_detail(bodyH)
                 .. "se abre en KOReader, que limpia el fondo, recorta márgenes y puede agrandar la letra. "
                 .. "Sus versiones EPUB o TXT son texto reconocido por ordenador y suelen tener errores.", "sans", 13, CW, nil, { color = MUTED }))
         end
+    end
+
+    -- cómics en streaming (Kavita, Komga): se leen sin descargar
+    if b.stream and not have then
+        local page = self:streamPage(b)
+        local label = page > 1 and ("Continuar en la página " .. page .. " de " .. b.stream.count)
+            or ("Leer en streaming · " .. b.stream.count .. " páginas")
+        add(vs(10), button(label, function() self:openStream(b) end,
+            { primary = #(b.formats or {}) == 0, w = CW, h = px(56), size = 17 }))
+        if #(b.formats or {}) == 0 then add(vs(8), txt("Se lee desde el servidor y no ocupa espacio.", "sans", 13, { color = MUTED })) end
     end
 
     -- copias del mismo libro en otras fuentes: respaldo si una falla

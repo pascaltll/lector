@@ -76,3 +76,19 @@ Estimación: unas 400 líneas nuevas contra 2.491.
 Pendiente: probar contra un Calibre o Kavita reales, navegar por carpetas (fase C),
 cómics por streaming (fase B), y rehacer el diálogo de añadir catálogo con nuestro estilo
 (hoy usa el de KOReader, igual que el de la nube). La búsqueda lee solo la primera página.
+
+## Servidores de prueba y hallazgos (fases A y B)
+
+Probado con Komga, Kavita y Calibre reales (contenedores en la laptop, de uno en uno por la memoria) y con textos.info.
+
+| Servidor | Dirección del catálogo | Autenticación | Notas |
+|---|---|---|---|
+| Komga | `http://IP:25600/opds/v1.2/catalog` | Basic (usuario = correo) | La búsqueda devuelve series: se siguen un nivel hasta los libros |
+| Kavita | `http://IP:5000/api/opds/<clave>` | Clave dentro de la dirección, sin usuario | Plantilla de búsqueda relativa; antepone un símbolo de lectura a los títulos y repite el libro en «Continue Reading from:» |
+| Calibre (calibre-server) | `http://IP:8080/opds` | **Digest** por defecto sin HTTPS | La plantilla `{searchTerms}` va en un enlace `rel="search"`; los usuarios no admiten `@` |
+
+- **Autenticación** (`biblioteca_http.lua`): el cliente no envía nada la primera vez, lee el `401` y elige Digest si el servidor lo ofrece, o Basic. Recuerda la elección por servidor. Las credenciales solo viajan al servidor al que pertenecen, también tras redirecciones.
+- **Streaming de cómics (OPDS-PSE)**: el enlace `http://vaemendis.net/opds-pse/stream` trae `{pageNumber}` y el total de páginas (el prefijo del espacio de nombres cambia: `pse:`, `p5:`). Kavita y Komga numeran desde 0. Visor propio (`biblioteca_streaming.lua`): baja cada página en un proceso aparte, prepara las 2 siguientes, borra todo al cerrar y recuerda la última página. Kavita guarda además el progreso por su cuenta al pedir las imágenes.
+- Formato de imagen: se decide por los primeros bytes del archivo (el lector de imágenes usa la extensión).
+
+Pendiente: progreso hacia Komga (`lastRead`), zoom en el visor, navegar carpetas del catálogo (fase C).

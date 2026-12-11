@@ -356,7 +356,7 @@ end
 -- Las pantallas añaden sus métodos a UI (cada una hace require("biblioteca_ui")).
 package.loaded["biblioteca_ui"] = UI
 for _, screen in ipairs({ "home", "search", "detail", "library", "study", "study_queue", "study_notes",
-    "settings", "settings_screen", "settings_cloud", "settings_catalogs" }) do
+    "settings", "settings_screen", "settings_cloud", "settings_catalogs", "streaming" }) do
     require("biblioteca_" .. screen)
 end
 

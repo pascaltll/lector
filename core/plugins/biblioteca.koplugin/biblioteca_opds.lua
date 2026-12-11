@@ -199,10 +199,36 @@ end
 local FORMAT_ORDER = { EPUB = 1, AZW3 = 2, MOBI = 3, FB2 = 4, PDF = 5, DJVU = 6, CBZ = 7, TXT = 8 }
 
 local function finish(book, formats)
-    if #formats == 0 then return nil end
+    if #formats == 0 and not book.stream then return nil end
     table.sort(formats, function(a, b) return (FORMAT_ORDER[a.label] or 99) < (FORMAT_ORDER[b.label] or 99) end)
     book.formats = formats
     return book
+end
+
+-- Streaming de páginas (OPDS-PSE): la plantilla lleva {pageNumber} y el enlace dice cuántas hay.
+local PSE = "http://vaemendis.net/opds-pse/stream"
+
+local function streamOf(href, count)
+    count = tonumber(count)
+    if href and count and count > 0 and href:find("{pageNumber}", 1, true) then
+        return { url = href, count = count }
+    end
+end
+
+-- Kavita antepone un símbolo de lectura («⭘ », «◔ », «⬤ »…) a los títulos.
+local function cleanTitle(title)
+    title = title:gsub("^Continue Reading from:%s*", "")
+    return (title:gsub("^\226[\150\151\172\173][\128-\191]%s+", ""))
+end
+
+-- Kavita repite el libro que sigues leyendo en una entrada «Continue Reading from: …».
+-- Un libro es el mismo si su primera descarga (o su streaming) es la misma dirección.
+local function sameAs(seen, book)
+    local id = book.formats and book.formats[1] and book.formats[1].url or book.stream and book.stream.url
+    if not id then return false end
+    if seen[id] then return true end
+    seen[id] = true
+    return false
 end
 
 local function isAcquisition(rel)
@@ -229,20 +255,24 @@ end
 --- Algunos servidores (Komga, Kavita) rellenan la sinopsis con «epub - 1.2 MiB».
 local function realDescription(value)
     local d = plain(value)
-    if d == "" or d:match("^%w+ %- [%d%.,]+ %a+$") then return nil end
+    if d == "" or d:match("^%w+ %- [%d%.,]+ %a+$") or d:match("^File Type:") then return nil end
     return d
 end
 
 --- Entradas Atom (OPDS 1.x). Devuelve los libros y las carpetas (series, autores…):
 -- direcciones de catálogos que contienen más libros.
 function O.booksFromAtom(feed, base, source_id)
-    local books, folders = {}, {}
+    local books, folders, seen_books = {}, {}, {}
     for _, entry in ipairs((feed.feed or feed).entry or {}) do
-        local formats, seen, cover, thumb, folder = {}, {}, nil, nil, nil
+        local formats, seen, cover, thumb, folder, stream = {}, {}, nil, nil, nil, nil
         for _, link in ipairs(entry.link or {}) do
             if link.href then
                 local href = absolute(base, link.href)
-                if isAcquisition(link.rel) then
+                if link.rel == PSE then
+                    for key, value in pairs(link) do -- el prefijo (pse:, p5:…) cambia según el servidor
+                        if type(key) == "string" and key:match("count$") then stream = streamOf(href, value) end
+                    end
+                elseif isAcquisition(link.rel) then
                     addFormat(formats, seen, formatLabel(link.type, href), href)
                 elseif link.rel == "http://opds-spec.org/image" then
                     cover = href
@@ -253,7 +283,7 @@ function O.booksFromAtom(feed, base, source_id)
                 end
             end
         end
-        if #formats == 0 and folder then folders[#folders + 1] = folder end
+        if #formats == 0 and not stream and folder then folders[#folders + 1] = folder end
         local authors = joinNames(entry.author or {})
         local language = text(entry["dcterms:language"] or entry["dc:language"])
         local date = ""
@@ -263,14 +293,15 @@ function O.booksFromAtom(feed, base, source_id)
         local book = finish({
             source_id = source_id,
             id = text(entry.id) ~= "" and text(entry.id) or text(entry.title),
-            title = plain(entry.title) ~= "" and plain(entry.title) or "Sin título",
+            title = plain(entry.title) ~= "" and cleanTitle(plain(entry.title)) or "Sin título",
             authors = authors,
+            stream = stream,
             language = language ~= "" and language or nil,
             year = date:match("^%d%d%d%d") or nil,
             description = realDescription(entry.summary) or realDescription(entry.content),
             cover_url = cover or thumb,
         }, formats)
-        if book then books[#books + 1] = book end
+        if book and not sameAs(seen_books, book) then books[#books + 1] = book end
     end
     return books, folders
 end
@@ -283,11 +314,14 @@ function O.booksFromJSON(feed, base, source_id)
     end
     for _, pub in ipairs(feed.publications or {}) do
         local meta = pub.metadata or {}
-        local formats, seen = {}, {}
+        local formats, seen, stream = {}, {}, nil
         for _, link in ipairs(pub.links or {}) do
             if link.href then
                 for _, rel in ipairs(asList(link.rel)) do
-                    if isAcquisition(rel) then
+                    if rel == PSE then
+                        local props = link.properties or {}
+                        stream = streamOf(absolute(base, link.href), props["pse:count"] or props.numberOfItems)
+                    elseif isAcquisition(rel) then
                         local href = absolute(base, link.href)
                         addFormat(formats, seen, formatLabel(link.type, href), href)
                     end
@@ -299,7 +333,8 @@ function O.booksFromJSON(feed, base, source_id)
         local book = finish({
             source_id = source_id,
             id = text(meta.identifier) ~= "" and text(meta.identifier) or text(meta.title),
-            title = plain(meta.title) ~= "" and plain(meta.title) or "Sin título",
+            title = plain(meta.title) ~= "" and cleanTitle(plain(meta.title)) or "Sin título",
+            stream = stream,
             authors = joinNames(asList(meta.author)),
             language = language ~= "" and language or nil,
             year = text(meta.published):match("^%d%d%d%d") or nil,
