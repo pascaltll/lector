@@ -16,6 +16,7 @@ local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local util = require("util")
 local Cloud = require("biblioteca_cloud")
+local Lector = require("biblioteca_lector")
 local MultiInputDialog = require("ui/widget/multiinputdialog")
 local Jobs = require("biblioteca_jobs")
 local Reading = require("biblioteca_reading")
@@ -312,7 +313,9 @@ end
 ----------------------------------------------------------------- nube
 function UI:chooseCloud()
     local dlg
-    local buttons = {}
+    local buttons = {
+        { { text = "Mi laptop (Obsidian)", callback = function() UIManager:close(dlg); self:findLaptop() end } },
+    }
     for _, p in ipairs(Cloud.PRESETS) do
         buttons[#buttons + 1] = { { text = p[1], callback = function() UIManager:close(dlg); self:askCloud(p) end } }
     end
@@ -330,6 +333,52 @@ function UI:chooseCloud()
         buttons = buttons,
     }
     UIManager:show(dlg)
+end
+
+function UI:findLaptop()
+    local msg = InfoMessage:new{ text = "Buscando tu laptop en esta red…" }
+    UIManager:show(msg)
+    NetworkMgr:runWhenOnline(function()
+        Jobs.run(function() return Lector.search() end, function(found, err)
+            UIManager:close(msg)
+            if not found or #found == 0 then
+                UIManager:show(InfoMessage:new{ text = "No encontré tu laptop.\n\nAbre Obsidian, activa la sincronización y comprueba que ambos estén en la misma Wi-Fi."
+                    .. (err and ("\n" .. tostring(err)) or "") })
+                return
+            end
+            self:askCode(found[1])
+        end)
+    end)
+end
+
+function UI:askCode(laptop)
+    local dlg
+    dlg = InputDialog:new{
+        title = "Código de «" .. laptop.name .. "»",
+        input = "",
+        input_hint = "6 cifras",
+        input_type = "number",
+        buttons = { {
+            { text = "Cancelar", id = "close", callback = function() UIManager:close(dlg) end },
+            { text = "Vincular", is_enter_default = true, callback = function()
+                local code = tostring(dlg:getInputText()):gsub("%D", "")
+                if #code ~= 6 then
+                    UIManager:show(Notification:new{ text = "El código tiene 6 cifras" })
+                    return
+                end
+                UIManager:close(dlg)
+                Jobs.run(function() return Lector.pair(laptop.url, code) end, function(conf, err)
+                    if not conf then
+                        UIManager:show(InfoMessage:new{ text = "No se pudo vincular:\n" .. tostring(err) })
+                        return
+                    end
+                    self:testCloud(conf)
+                end)
+            end },
+        } },
+    }
+    UIManager:show(dlg)
+    dlg:onShowKeyboard()
 end
 
 function UI:askCloud(preset)

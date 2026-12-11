@@ -8,7 +8,7 @@
 #   ./boox.sh status       -> ver estado
 set -euo pipefail
 
-BOOX_IP="${BOOX_IP:-192.168.100.59}"
+BOOX_IP="${BOOX_IP:-192.168.100.45}"
 PORT_CACHE="$(dirname "$(readlink -f "$0")")/.boox_port"
 
 serial() { echo "$BOOX_IP:$(cat "$PORT_CACHE" 2>/dev/null)"; }

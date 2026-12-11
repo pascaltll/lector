@@ -20,6 +20,7 @@ local socket = require("socket")
 local socketutil = require("socketutil")
 local lfs = require("libs/libkoreader-lfs")
 local Http = require("biblioteca_http")
+local Lector = require("biblioteca_lector")
 
 local Cloud = {}
 
@@ -50,6 +51,16 @@ local function dav(conf, method, url, opts)
 end
 
 local function ok(code) return code >= 200 and code < 300 end
+
+-- Si es la laptop vinculada, su dirección puede haber cambiado: se busca de nuevo.
+local function locate(conf)
+    if not conf.lector_id then return end
+    local url = Lector.find(conf)
+    if not url then
+        error("no encuentro tu laptop. Abre Obsidian, activa la sincronización y usa la misma Wi-Fi.", 0)
+    end
+    conf.url = url
+end
 
 local function mkcol(conf, url)
     local code = dav(conf, "MKCOL", url)
@@ -107,6 +118,7 @@ end
 
 --- Comprueba la conexión (y crea las carpetas). Devuelve cuántos libros hay en la nube.
 function Cloud.test(conf)
+    locate(conf)
     local root = joinUrl(conf.url, "Biblioteca")
     mkcol(conf, root)
     mkcol(conf, root .. "/libros")
@@ -121,6 +133,7 @@ end
 -- los nombres van como "Materia/archivo.pdf").
 -- Devuelve { up = {...nombres}, down = { {path, meta}... }, total = n }.
 function Cloud.sync(conf, dir, local_books, device, section)
+    locate(conf)
     section = section or "libros"
     local key = section == "libros" and "books" or "study"
     local root = joinUrl(conf.url, "Biblioteca")

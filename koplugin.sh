@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 ./boox.sh >/dev/null
-S="192.168.100.59:$(cat .boox_port)"
+S="${BOOX_IP:-192.168.100.45}:$(cat .boox_port)"
 for f in koreader-plugin/biblioteca.koplugin/*.lua; do luajit -b "$f" /dev/null; done   # chequeo de sintaxis
 adb -s "$S" shell rm -rf /sdcard/koreader/plugins/biblioteca.koplugin   # sin restos de versiones viejas
 adb -s "$S" push koreader-plugin/biblioteca.koplugin /sdcard/koreader/plugins/ | tail -1
