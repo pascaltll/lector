@@ -20,6 +20,7 @@ local Jobs = require("biblioteca_jobs")
 local NetworkMgr = require("ui/network/manager")
 local UIManager = require("ui/uimanager")
 local lfs = require("libs/libkoreader-lfs")
+local logger = require("logger")
 local util = require("util")
 local UI = require("biblioteca_ui")
 
@@ -129,13 +130,17 @@ function UI:showStream(book)
         if last_image then pcall(last_image.free, last_image); last_image = nil end
         if cached(cur) then
             local ok, img = pcall(function()
-                local i = ImageWidget:new{ file = path(cur), width = SW, height = SH - strip, scale_factor = 0 }
+                local i = ImageWidget:new{ file = path(cur), width = SW, height = SH - strip, scale_factor = 0,
+                    file_do_cache = false } -- una página grande no cabe en la caché de imágenes (8 MB)
                 i:getSize()
                 return i
             end)
             if ok then
                 last_image = img
                 body = k.box(SW, SH - strip, img, { bg = k.WHITE, align = "center" })
+            else
+                failed[cur] = "no se pudo mostrar la imagen"
+                logger.warn("Biblioteca: página", cur, "no se dibuja:", img, path(cur), lfs.attributes(path(cur), "size"))
             end
         end
         if not body then

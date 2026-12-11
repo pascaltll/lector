@@ -13,6 +13,7 @@ function Store:init()
     self.settings = LuaSettings:open(DataStorage:getSettingsDir() .. "/biblioteca.lua")
     self.cover_dir = DataStorage:getDataDir() .. "/cache/biblioteca/covers"
     util.makePath(self.cover_dir)
+    self:pruneCovers(1200)
     return self
 end
 
@@ -120,6 +121,22 @@ function Store:clearCovers()
         if name ~= "." and name ~= ".." then os.remove(self.cover_dir .. "/" .. name); n = n + 1 end
     end
     return n
+end
+
+--- Conserva solo las `max` portadas más recientes: explorar catálogos grandes las acumularía sin fin.
+function Store:pruneCovers(max)
+    local files = {}
+    for name in lfs.dir(self.cover_dir) do
+        if name ~= "." and name ~= ".." then
+            local path = self.cover_dir .. "/" .. name
+            files[#files + 1] = { path = path, time = lfs.attributes(path, "modification") or 0 }
+        end
+    end
+    if #files <= max then return 0 end
+    table.sort(files, function(a, b) return a.time < b.time end)
+    local drop = #files - max
+    for i = 1, drop do os.remove(files[i].path) end
+    return drop
 end
 
 function Store:coverCount()

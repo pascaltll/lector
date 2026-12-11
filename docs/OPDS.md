@@ -99,4 +99,29 @@ Entrada: Inicio › «Mis catálogos ›» (junto a Descubrir) y «Explorar ›�
 - Un error muestra el motivo y «Reintentar». La ficha de un libro vuelve a la misma carpeta.
 - Probado: Komga (raíz › All series › serie › libro, con progreso de streaming), Calibre con Digest (categorías, Newest paginado, error con el servidor apagado).
 
-Pendiente: progreso hacia Komga (`lastRead`), zoom en el visor, portadas en la lista de carpetas, buscar dentro de una carpeta.
+## Prueba con biblioteca grande
+
+Biblioteca ficticia de 1 096 archivos y 2,3 GB (640 EPUB, 214 PDF, 79 TXT, 163 CBZ en 25 series; ~80 archivos de 8 a 121 MB; nombres con acentos, `&`, `#`, `%`, muy largos), clonando 3 libros reales con otro título, autor, serie e idioma. El generador y los servidores viven fuera del repo (`~/Code/boox_apps/servidor-pruebas`).
+
+Rastreo completo del árbol con el código real (`biblioteca_opds` + `biblioteca_http`), desde la laptop:
+
+| Servidor | Libros | Páginas | Tiempo | Errores |
+|---|---|---|---|---|
+| Calibre (30 por página) | 1 099 de 1 099 | 396 | 10 s | 0 |
+| Komga (20 por página) | 1 021 de 1 021 (sin TXT: no los admite) | 272 | 31 s | 0 |
+| Kavita (20 por página) | 938 de 938 (cifra de su propia API) | 729 | 18 s | 0 |
+
+En la Boox: entrar a una carpeta o pasar de página, 1,3–2,3 s; búsqueda dentro de un catálogo, ~4 s; descarga de un EPUB de 27 MB, ~4 s; memoria de la app 51 MB al abrir, ~80 MB tras navegar, 155 MB con cómics de 12 MB por página.
+
+Defectos que salieron y se corrigieron:
+- Con 628 series había que pasar ~70 páginas: botón **Buscar** dentro del catálogo, precarga de la siguiente tanda una página antes del final y marcador «3 / 5+».
+- Una página de cómic mayor de ~8 MB decodificada no cabe en la caché de imágenes de KOReader y no se dibujaba (el visor mostraba «Cargando…» para siempre): las páginas se cargan con `file_do_cache = false` y el fallo queda en el registro.
+- Caché de portadas sin tope: se queda con las 1 200 más recientes (la poda no se ha ejercitado en el dispositivo).
+
+Límites conocidos: con páginas de 12 MB, cada giro tarda 9–20 s (el servidor extrae la página de un CBZ de 121 MB; la red no es el cuello); con cómics normales es instantáneo. Kavita junta como «series» cada archivo de una biblioteca de libros.
+
+## Cierre
+
+`opds.koplugin` de KOReader retirado (2 491 líneas), junto a su entrada en `pluginloader.lua` y en el menú de búsqueda. Verificado en el dispositivo que la app abre y que explorar, buscar, descargar y leer en streaming funcionan sin él.
+
+Pendiente: progreso hacia Komga (`lastRead`), zoom en el visor, portadas en la lista de carpetas.

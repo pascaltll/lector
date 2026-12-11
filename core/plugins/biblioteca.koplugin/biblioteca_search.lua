@@ -17,18 +17,19 @@ local txt, para, pill, flow, measure, langName, shortAuthor, button = Kit.txt, K
 local UI = require("biblioteca_ui")
 
 ----------------------------------------------------------------- Buscar
-function UI:askSearch()
+--- Pide qué buscar. Con `only` (id de una fuente) busca solo en ella.
+function UI:askSearch(only, title)
     local dlg
     dlg = InputDialog:new{
-        title = self:M().search_title,
-        input = self.st.query or "",
+        title = title or self:M().search_title,
+        input = not only and self.st.query or "", -- dentro de un catálogo se empieza de cero
         input_hint = self:M().search_hint,
         buttons = { {
             { text = "Cancelar", id = "close", callback = function() UIManager:close(dlg) end },
             { text = "Buscar", is_enter_default = true, callback = function()
                 local q = dlg:getInputText()
                 UIManager:close(dlg)
-                if q:match("%S") then self:search(q) end
+                if q:match("%S") then self:search(q, only) end
             end },
         } },
     }
@@ -52,7 +53,7 @@ function UI:enabledSources()
     return out
 end
 
-function UI:search(query)
+function UI:search(query, only)
     local st = self.st
     if st.search_job then st.search_job:cancel() end
     st.query, st.results, st.errors, st.page, st.filter = query, nil, {}, 1, nil
@@ -63,7 +64,8 @@ function UI:search(query)
         local lang = self.store:lang()
         lang = lang ~= "" and lang or nil
         local ids = {}
-        for _, s in ipairs(self:enabledSources()) do ids[#ids + 1] = s.id end
+        if only then ids[1] = only end
+        for _, s in ipairs(only and {} or self:enabledSources()) do ids[#ids + 1] = s.id end
         local mode = self.store:mode()
         st.search_job = Jobs.run(function()
             local per, errs = {}, {}
@@ -196,13 +198,13 @@ function UI:bookGrid(add, items, list, page, bodyH, from)
     end
 end
 
-function UI:pager(page, pages)
+function UI:pager(page, pages, more)
     local CW, bw, h = self.CW, px(140), px(50)
     local function side(text, enabled, d, align)
         local b = box(bw, h, txt(text, enabled and "sansb" or "sans", 14, { color = enabled and BLACK or SOFT }), { align = align })
         return enabled and tap(b, function() self:turn(d) end) or b
     end
-    local mid = txt(page .. " / " .. pages .. "  ·  botones de página", "sans", 13, { color = MUTED })
+    local mid = txt(page .. " / " .. pages .. (more and "+" or "") .. "  ·  botones de página", "sans", 13, { color = MUTED })
     return col(rule(CW, thin(1)), row(side("‹ Anterior", page > 1, -1, "left"),
         box(CW - 2 * bw, h, mid, { align = "center" }), side("Siguiente ›", page < pages, 1, "right")))
 end

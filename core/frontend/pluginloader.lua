@@ -45,7 +45,6 @@ local BUILTIN_PLUGINS = {
     ["kosync"] = true,
     ["movetoarchive"] = true,
     ["newsdownloader"] = true,
-    ["opds"] = true,
     ["perceptionexpander"] = true,
     ["profiles"] = true,
     ["qrclipboard"] = true,

@@ -121,7 +121,7 @@ function UI:browseTurn(d)
     if p == e.page then return end
     e.page = p
     self:refresh(Eink.page(true))
-    if p == total then self:browseMore(e) end
+    if p >= total - 1 then self:browseMore(e) end -- se prepara la siguiente tanda antes de llegar al final
 end
 
 function UI:page_browse(bodyH)
@@ -134,8 +134,11 @@ function UI:page_browse(bodyH)
     for i, s in ipairs(b.stack) do if i > 1 then names[#names + 1] = s.title end end
     if #b.stack > 0 then names[#names + 1] = e.title end
     local up = pill(#b.stack > 0 and "‹ Subir" or "‹ Salir", false, function() self:browseUp() end)
-    add(vs(16), row(up, hs(14), txt(table.concat(names, "  ›  "), "sansb", 14,
-        { color = MUTED, max_width = CW - up:getSize().w - px(14) })), vs(14), rule(CW, thin(1)))
+    local find = pill("Buscar", false, function() self:askSearch("opds-" .. b.cat.id, "Buscar en " .. b.cat.name) end)
+    local crumb = txt(table.concat(names, "  ›  "), "sansb", 14,
+        { color = MUTED, max_width = CW - up:getSize().w - find:getSize().w - px(28) })
+    add(vs(16), row(up, hs(14), crumb, gap(CW - up:getSize().w - px(14) - crumb:getSize().w - find:getSize().w), find),
+        vs(14), rule(CW, thin(1)))
 
     if not v then
         add(vs(80))
@@ -177,6 +180,6 @@ function UI:page_browse(bodyH)
     local note = v.next and e.page == total
     add(vgap(bodyH - measure(items) - pagerH - (note and px(24) or 0)))
     if note then add(txt("Cargando más…", "sans", 12, { color = MUTED }), vs(6)) end
-    add(self:pager(e.page, total))
+    add(self:pager(e.page, total, v.next ~= nil))
     return items
 end

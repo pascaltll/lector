@@ -162,8 +162,6 @@ local order = {
         "file_search",
         "file_search_results",
         "find_book_in_calibre_catalog",
-        "----------------------------",
-        "opds",
     },
     search_settings = {
         "dictionary_settings",
