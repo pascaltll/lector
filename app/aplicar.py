@@ -45,6 +45,23 @@ cambiar(ko / "frontend/device/android/device.lua", "hasOTAUpdates = android.ota.
         "hasOTAUpdates = function() return false end,")
 
 
+# 2b. KOReader solo vuelve a extraer sus archivos cuando cambia la versión de KOReader:
+#     una actualización nuestra no se notaría. Se extraen cuando cambia la de la app, y
+#     solo se da por hecho si la extracción terminó entera.
+assets = lanzador / "app/src/main/java/org/koreader/launcher/Assets.kt"
+cambiar(assets, "        return if (isNewBundle(activity)) {\n",
+        """        val done = File(activity.filesDir, "lector-build")
+        val build = BuildConfig.VERSION_CODE.toString()
+        return if (!done.exists() || done.readText() != build) {
+""")
+cambiar(assets, "            val result = bootstrap(activity)\n",
+        """            val result = bootstrap(activity)
+            if (result) done.writeText(build)
+""")
+cambiar(assets, "    private fun isNewBundle(context: Context): Boolean {",
+        """    @Suppress("unused")
+    private fun isNewBundle(context: Context): Boolean {""")
+
 # 3. Logo.
 def png(destino, lado, dibujo=None):
     """El logo cuadrado; con `dibujo` < lado, centrado sobre transparente y sin fondo."""
