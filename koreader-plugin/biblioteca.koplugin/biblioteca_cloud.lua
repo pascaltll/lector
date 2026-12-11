@@ -22,6 +22,7 @@ local lfs = require("libs/libkoreader-lfs")
 local Http = require("biblioteca_http")
 local Lector = require("biblioteca_lector")
 local Position = require("biblioteca_position")
+local Annotations = require("biblioteca_annotations")
 
 local Cloud = {}
 
@@ -213,6 +214,7 @@ function Cloud.sync(conf, dir, local_books, device, section)
             if okj and type(data) == "table" then laptop = data end
         end
         result.positions = Position.run(catalog, laptop, section, local_books)
+        result.annotations = Annotations.run(catalog, section, local_books)
     end
 
     catalog.updated = os.time()

@@ -464,6 +464,9 @@ function UI:syncCloud()
                 if pos and pos.received + pos.sent > 0 then
                     text = text .. string.format(" · páginas: %d recibidas, %d enviadas", pos.received, pos.sent)
                 end
+                if (res.annotations or 0) > 0 then
+                    text = text .. string.format(" · %d subrayados enviados", res.annotations)
+                end
                 UIManager:show(Notification:new{ text = text })
                 if w then w._lib = nil end
             end
