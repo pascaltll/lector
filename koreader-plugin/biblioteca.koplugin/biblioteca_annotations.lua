@@ -33,10 +33,8 @@ function Annotations.run(catalog, section, local_books)
     for _, b in ipairs(local_books) do
         if b.name:lower():match("%.pdf$") and DocSettings:hasSidecarFile(b.path) then
             local list = Annotations.convert(DocSettings:open(b.path):readSetting("annotations"))
-            if #list > 0 then
-                catalog.annotations[section .. "/" .. b.name] = list
-                total = total + #list
-            end
+            catalog.annotations[section .. "/" .. b.name] = #list > 0 and list or nil
+            total = total + #list
         end
     end
     return total

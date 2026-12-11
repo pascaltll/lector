@@ -450,7 +450,7 @@ function UI:syncCloud()
                     text = text .. string.format(" · páginas: %d recibidas, %d enviadas", pos.received, pos.sent)
                 end
                 if (res.marks or 0) > 0 then
-                    text = text .. string.format(" · %d subrayados recibidos", res.marks)
+                    text = text .. string.format(" · %d cambios de subrayados", res.marks)
                 end
                 if (res.annotations or 0) > 0 then
                     text = text .. string.format(" · %d subrayados enviados", res.annotations)

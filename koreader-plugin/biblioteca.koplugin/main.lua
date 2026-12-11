@@ -23,6 +23,7 @@ local Boox = require("biblioteca_boox")
 local Eink = require("biblioteca_eink")
 require("biblioteca_options") -- ajustes avanzados de página y texto
 local Auto = require("biblioteca_autosync")
+local Marks = require("biblioteca_marks")
 local _ = require("gettext")
 
 -- KOReader crea una instancia del plugin en el explorador y otra en cada
@@ -90,6 +91,7 @@ function Biblioteca:init()
     })
     self.ui.menu:registerToMainMenu(self)
     if self.ui.document then
+        Marks.install(self.ui.document)
         if store:get("reading_panel", true) then self:registerPanel() end
         require("biblioteca_reader").hookSearch(self.ui, function() return store:get("restyle_koreader", true) end)
         if store:get("own_footer", true) then

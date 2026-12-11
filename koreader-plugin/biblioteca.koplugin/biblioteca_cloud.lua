@@ -217,7 +217,7 @@ function Cloud.sync(conf, dir, local_books, device, section)
             return {}
         end
         result.positions = Position.run(catalog, fromLaptop("laptop.json"), section, local_books)
-        result.marks = Marks.run(fromLaptop("marcas.json"), section, local_books)
+        result.marks = Marks.run(catalog, fromLaptop("marcas.json"), fromLaptop("borrados.json"), section, local_books)
         result.annotations = Annotations.run(catalog, section, local_books)
     end
 
