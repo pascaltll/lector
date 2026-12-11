@@ -90,6 +90,43 @@ function S.nextLanguage(languages, current)
     return languages[1]
 end
 
+--- Lo que se muestra cuando ningún diccionario conoce la palabra.
+local function noResults(word, first)
+    return { { word = word, dict = "Sin resultados", definition = first.lookup_cancelled
+        and "Se interrumpió la búsqueda."
+        or "Esta palabra no está en tus diccionarios.\n\nPrueba con «Traducir», o selecciónala en singular o en infinitivo." } }
+end
+
+--- La definición, partida en páginas de alto fijo. Devuelve el widget de la página `page`
+-- (ajustada al rango) y cuántas hay.
+local function definitionPage(k, text, CW, SH, long, page)
+    local function body(extra)
+        local o = { text = text, face = k.face("serif", 18), width = CW, bgcolor = k.theme(), line_height = 0.2 }
+        for key, v in pairs(extra) do o[key] = v end
+        return TextBoxWidget:new(o)
+    end
+    local whole = body({})
+    local line_h, total = whole.line_height_px, #whole.vertical_string_list
+    whole:free()
+    local per = math.max(4, math.floor(SH * (long and 0.62 or 0.36) / line_h))
+    local pages = math.max(1, math.ceil(total / per))
+    page = math.max(1, math.min(page, pages))
+    if pages == 1 then return body({}), pages, page end
+    return body({ height = per * line_h, top_line_num = (page - 1) * per + 1 }), pages, page
+end
+
+--- Una fila de botones del mismo ancho: { { texto, acción, primary = bool }… }.
+local function buttonStrip(k, CW, buttons)
+    local g = k.px(10)
+    local bw = math.floor((CW - (#buttons - 1) * g) / #buttons)
+    local cells = {}
+    for i, b in ipairs(buttons) do
+        if i > 1 then cells[#cells + 1] = k.gap(g) end
+        cells[#cells + 1] = k.button(b[1], b[2], { w = bw, h = k.px(46), primary = b.primary })
+    end
+    return k.row(unpack(cells))
+end
+
 local function dictionary(rd, word, results, close_callback)
     local hl = rd.ui and rd.ui.highlight
     local props = rd.ui and rd.ui.doc_props
@@ -97,11 +134,7 @@ local function dictionary(rd, word, results, close_callback)
     -- Wikipedia ya viene ordenada por relevancia
     if not wiki then results = S.order(results, word, props and props.language) end
     local missing = results[1].no_result
-    if missing then
-        results = { { word = word, dict = "Sin resultados", definition = results[1].lookup_cancelled
-            and "Se interrumpió la búsqueda."
-            or "Esta palabra no está en tus diccionarios.\n\nPrueba con «Traducir», o selecciónala en singular o en infinitivo." } }
-    end
+    if missing then results = noResults(word, results[1]) end
     local entry, page = 1, 1
     local dlg
     local function finished()
@@ -135,35 +168,12 @@ local function dictionary(rd, word, results, close_callback)
             add(k.rule(CW, k.thin(1)))
             add(k.vs(10))
 
-            local text = S.plain(r.definition, r.is_html)
-            local function body(extra)
-                local o = { text = text, face = k.face("serif", 18), width = CW, bgcolor = PAPER, line_height = 0.2 }
-                for key, v in pairs(extra) do o[key] = v end
-                return TextBoxWidget:new(o)
-            end
-            local whole = body({})
-            local line_h, total = whole.line_height_px, #whole.vertical_string_list
-            whole:free()
-            local per = math.max(4, math.floor(SH * (r.is_wiki_fullpage and 0.62 or 0.36) / line_h))
-            local pages = math.max(1, math.ceil(total / per))
-            page = math.max(1, math.min(page, pages))
-            if pages == 1 then
-                add(body({}))
-            else
-                add(body({ height = per * line_h, top_line_num = (page - 1) * per + 1 }))
-            end
+            local body, pages
+            body, pages, page = definitionPage(k, S.plain(r.definition, r.is_html), CW, SH, r.is_wiki_fullpage, page)
+            add(body)
             add(k.vs(12))
 
-            local g = k.px(10)
-            local function strip(buttons)
-                local bw = math.floor((CW - (#buttons - 1) * g) / #buttons)
-                local cells = {}
-                for i, b in ipairs(buttons) do
-                    if i > 1 then cells[#cells + 1] = k.gap(g) end
-                    cells[#cells + 1] = k.button(b[1], b[2], { w = bw, h = k.px(46), primary = b.primary })
-                end
-                add(k.row(unpack(cells)))
-            end
+            local function strip(buttons) add(buttonStrip(k, CW, buttons)) end
             local function turn(e, p)
                 return function() entry, page = e, p; dlg:rebuild() end
             end
