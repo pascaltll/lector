@@ -154,7 +154,12 @@ cortada, 412 por otra Boox escribiendo en medio, wifi apagado, laptop apagada).
 - Una semilla que falla: `SEMILLA=n luajit tests/sync/simulacion.lua azar` (`SINRELOJ=1` iguala los relojes).
   El mensaje trae la lista de acciones; cada prueba lenta o atascada se corta con «TIEMPO AGOTADO» y muestra
   las últimas peticiones. Al final se listan las 5 pruebas más lentas.
-- Panel visual: `PANEL_JSON=r.json luajit simulacion.lua todo 300 && python3 -I panel.py r.json panel.html`.
+- Panel visual (herramienta del repositorio): `tests/sync/panel.sh [semillas] [salida.html]` corre la simulación y
+  genera un HTML de un solo archivo (sin servidor) y lo abre. Muestra el resumen, los escenarios (con buscador y
+  «solo fallos»), una cuadrícula de semillas, la reproducción paso a paso de la que elijas, los motivos del fallo,
+  las últimas peticiones y las pruebas más lentas. `NO_ABRIR=1` no abre el navegador. El HTML lo hace `panel.py`
+  a partir del JSON que escribe `simulacion.lua` cuando existe `PANEL_JSON`. Los escenarios con nombre no tienen
+  lista de acciones (están en `sim/escenarios.lua`); las semillas sí.
 
 Errores reales que encontró (ya corregidos): subrayados de dos Boox sobre el mismo PDF se pisaban (ahora cada
 elemento lleva `by`), un 200 con HTML al listar la nube se tomaba por «nube vacía», y un «restaurar» viejo

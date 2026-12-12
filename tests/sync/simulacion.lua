@@ -41,7 +41,7 @@ local function run(name, opts, body)
     local took = clock() - c0
     slow[#slow + 1] = { name = name, t = took, req = w.requests }
     w:close()
-    results[#results + 1] = { name = name, ok = #problems == 0, problems = problems, log = w.actionLog }
+    results[#results + 1] = { name = name, ok = #problems == 0, problems = problems, log = w.actionLog, seconds = took, requests = w.requests, trace = w.trace }
     if #problems == 0 then passed = passed + 1; print("  ok    " .. name .. ((os.time() - t0) > 3 and ("  (" .. (os.time() - t0) .. " s)") or ""))
     else
         print("  FALLA " .. name)
