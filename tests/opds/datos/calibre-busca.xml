@@ -1,0 +1,73 @@
+<?xml version='1.0' encoding='utf-8'?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/" xmlns:opds="http://opds-spec.org/2010/catalog">
+  <title>calibre Library</title>
+  <author>
+    <name>calibre</name>
+    <uri>https://calibre-ebook.com</uri>
+  </author>
+  <id>calibre-search:quijote</id>
+  <icon>/favicon.png</icon>
+  <updated>2026-12-11T18:19:44+00:00</updated>
+  <link type="application/atom+xml" rel="search" title="Search" href="/opds/search/{searchTerms}?library_id=biblioteca"/>
+  <link type="application/atom+xml;type=feed;profile=opds-catalog" rel="start" href="/opds?library_id=biblioteca"/>
+  <link type="application/atom+xml;type=feed;profile=opds-catalog" rel="up" href="/opds?library_id=biblioteca"/>
+  <link type="application/atom+xml;type=feed;profile=opds-catalog" rel="first" href="/opds/search/quijote?library_id=biblioteca"/>
+  <link type="application/atom+xml;type=feed;profile=opds-catalog" rel="last" href="/opds/search/quijote?library_id=biblioteca&amp;offset=0"/>
+  <entry>
+    <title>Capítulos que se le Olvidaron a Cervantes</title>
+    <author>
+      <name>Juan Montalvo</name>
+    </author>
+    <id>urn:uuid:abfabbb8-9c17-4b06-bc37-2402087d5aa8</id>
+    <updated>2026-12-11T18:19:44+00:00</updated>
+    <published>2026-12-11T18:19:44+00:00</published>
+    <dc:date>2023-05-08T16:54:02+00:00</dc:date>
+    <content type="xhtml">
+      <div xmlns="http://www.w3.org/1999/xhtml">TAGS: Continuación de la novela de Cervantes Don Quijote de la Mancha, Novela<br/>
+<p class="description">La obra tiene un extenso prólogo, que lleva por título El buscapié, y refiere nuevas aventuras de Don Quijote de la Mancha. Se diferencia notablemente de otras continuaciones del Quijote en que la acción se inicia a partir de un momento indeterminado de la obra cervantina, en el contexto de la tercera salida, y se interrumpe dejando a Don Quijote con vida, aunque después de haber redactado un testamento en verso octosilábico.</p>
+<p class="description">El texto contiene numerosas referencias a los libros de caballerías, evidentemente tomadas de las notas de Diego Clemencín a su edición del Quijote, y hace también alusión a una serie de personajes de la política ecuatoriana de su tiempo, en particular el presidente Ignacio de Veintemilla, de quien Montalvo era furibundo adversario, y al que presenta en la figura de un ladrón ajusticiado, cuyo cadáver hallan Don Quijote y Sancho. Otra característica de la obra es su notorio anticlericalismo, expresado en reiteradas burlas y censuras a la Iglesia católica y la conducta y actitudes del clero.</p>
+<p class="description">Según la crítica, esta obra de Montalvo es la mejor aproximación al personaje cervantino, en términos novelísticos, pues logra reproducir en gran medida su esencia.</p></div>
+    </content>
+    <link type="application/epub+zip" href="/get/epub/3/biblioteca" rel="http://opds-spec.org/acquisition" length="642190" mtime="2026-12-11T18:19:44.103184+00:00"/>
+    <link type="image/jpeg" href="/get/cover/3/biblioteca" rel="http://opds-spec.org/cover"/>
+    <link type="image/jpeg" href="/get/thumb/3/biblioteca" rel="http://opds-spec.org/thumbnail"/>
+    <link type="image/jpeg" href="/get/cover/3/biblioteca" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/get/thumb/3/biblioteca" rel="http://opds-spec.org/image/thumbnail"/>
+  </entry>
+  <entry>
+    <title>Con Don Quijote en Sigüenza</title>
+    <author>
+      <name>Miguel de Unamuno</name>
+    </author>
+    <id>urn:uuid:62068d27-881a-4632-90ab-acc1c03cc47f</id>
+    <updated>2026-12-11T18:19:44+00:00</updated>
+    <published>2026-12-11T18:19:43+00:00</published>
+    <dc:date>2022-02-18T23:43:58+00:00</dc:date>
+    <content type="xhtml">
+      <div xmlns="http://www.w3.org/1999/xhtml">TAGS: Artículo, ensayo<br/></div>
+    </content>
+    <link type="application/epub+zip" href="/get/epub/2/biblioteca" rel="http://opds-spec.org/acquisition" length="122608" mtime="2026-12-11T18:19:44.030175+00:00"/>
+    <link type="image/jpeg" href="/get/cover/2/biblioteca" rel="http://opds-spec.org/cover"/>
+    <link type="image/jpeg" href="/get/thumb/2/biblioteca" rel="http://opds-spec.org/thumbnail"/>
+    <link type="image/jpeg" href="/get/cover/2/biblioteca" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/get/thumb/2/biblioteca" rel="http://opds-spec.org/image/thumbnail"/>
+  </entry>
+  <entry>
+    <title>El Ingenioso Hidalgo Don Quijote de la Mancha</title>
+    <author>
+      <name>Miguel de Cervantes Saavedra</name>
+    </author>
+    <id>urn:uuid:bf293cc7-1185-4168-9fd8-95d4a61690df</id>
+    <updated>2026-12-11T18:19:43+00:00</updated>
+    <published>2026-12-11T18:19:43+00:00</published>
+    <dc:date>2022-02-18T23:57:24+00:00</dc:date>
+    <content type="xhtml">
+      <div xmlns="http://www.w3.org/1999/xhtml">TAGS: Clásico, Novela<br/></div>
+    </content>
+    <link type="application/epub+zip" href="/get/epub/1/biblioteca" rel="http://opds-spec.org/acquisition" length="1255513" mtime="2026-12-11T18:19:43.959240+00:00"/>
+    <link type="image/jpeg" href="/get/cover/1/biblioteca" rel="http://opds-spec.org/cover"/>
+    <link type="image/jpeg" href="/get/thumb/1/biblioteca" rel="http://opds-spec.org/thumbnail"/>
+    <link type="image/jpeg" href="/get/cover/1/biblioteca" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/get/thumb/1/biblioteca" rel="http://opds-spec.org/image/thumbnail"/>
+  </entry>
+</feed>

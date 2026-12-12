@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="http://www.w3.org/2005/Atom">
+  <updated>2026-12-11T18:17:22</updated>
+  <id>series-3</id>
+  <title>Capítulos que se le Olvidaron a Cervantes - Storyline</title>
+  <icon>/api/opds/CLAVE-DE-PRUEBA/favicon</icon>
+  <author>
+    <name>Kavita</name>
+    <uri>https://www.kavitareader.com</uri>
+  </author>
+  <link rel="self" type="application/atom+xml;profile=opds-catalog;kind=acquisition" href="/api/opds/CLAVE-DE-PRUEBA/series/3" />
+  <link rel="start" type="application/atom+xml;profile=opds-catalog;kind=navigation" href="/api/opds/CLAVE-DE-PRUEBA" />
+  <link rel="search" type="application/opensearchdescription+xml" href="/api/opds/CLAVE-DE-PRUEBA/search" />
+  <link rel="http://opds-spec.org/image" type="image/jpeg" href="/api/image/series-cover?seriesId=3&amp;apiKey=CLAVE-DE-PRUEBA" />
+  <entry>
+    <updated>2026-12-11T18:17:22</updated>
+    <id>3</id>
+    <title>⭘ Capítulos que se le Olvidaron a Cervantes - Capítulos que se le Olvidaron a Cervantes</title>
+    <summary>File Type: epub+zip - 627.14 KB     Summary: La obra tiene un extenso prólogo, que lleva por título El buscapié, y refiere nuevas aventuras de Don Quijote de la Mancha. Se diferencia notablemente de otras continuaciones del Quijote en que la acción se inicia a partir de un momento indeterminado de la obra cervantina, en el contexto de la tercera salida, y se interrumpe dejando a Don Quijote con vida, aunque después de haber redactado un testamento en verso octosilábico.
+
+El texto contiene numerosas referencias a los libros de caballerías, evidentemente tomadas de las notas de Diego Clemencín a su edición del Quijote, y hace también alusión a una serie de personajes de la política ecuatoriana de su tiempo, en particular el presidente Ignacio de Veintemilla, de quien Montalvo era furibundo adversario, y al que presenta en la figura de un ladrón ajusticiado, cuyo cadáver hallan Don Quijote y Sancho. Otra característica de la obra es su notorio anticlericalismo, expresado en reiteradas burlas y censuras a la Iglesia católica y la conducta y actitudes del clero.
+
+Según la crítica, esta obra de Montalvo es la mejor aproximación al personaje cervantino, en términos novelísticos, pues logra reproducir en gran medida su esencia.</summary>
+    <extent xmlns="http://purl.org/dc/terms/">627.14 KB</extent>
+    <format xmlns="http://purl.org/dc/terms/format">Epub</format>
+    <content type="text">application/epub+zip</content>
+    <link rel="http://opds-spec.org/image" type="image/jpeg" href="/api/image/chapter-cover?chapterId=3&amp;apiKey=CLAVE-DE-PRUEBA" />
+    <link rel="http://opds-spec.org/image/thumbnail" type="image/jpeg" href="/api/image/chapter-cover?chapterId=3&amp;apiKey=CLAVE-DE-PRUEBA" />
+    <link rel="http://opds-spec.org/acquisition/open-access" type="application/epub+zip" href="/api/opds/CLAVE-DE-PRUEBA/series/3/volume/3/chapter/3/download/Cap%C3%ADtulos%20que%20se%20le%20olvidaron%20a%20Cervantes.epub" title="Cap%C3%ADtulos%20que%20se%20le%20olvidaron%20a%20Cervantes.epub" p5:count="79" xmlns:p5="http://vaemendis.net/opds-pse/ns" />
+    <author>
+      <name>Juan Montalvo</name>
+      <uri>http://opds-spec.org/author/4</uri>
+    </author>
+  </entry>
+</feed>

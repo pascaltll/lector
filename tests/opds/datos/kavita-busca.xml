@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="http://www.w3.org/2005/Atom">
+  <updated>2026-12-11T18:17:18</updated>
+  <id>search-series</id>
+  <title>quijote</title>
+  <icon>/api/opds/CLAVE-DE-PRUEBA/favicon</icon>
+  <author>
+    <name>Kavita</name>
+    <uri>https://www.kavitareader.com</uri>
+  </author>
+  <totalResults xmlns="http://a9.com/-/spec/opensearch/1.1/">2</totalResults>
+  <link rel="self" type="application/atom+xml;profile=opds-catalog;kind=acquisition" href="/api/opds/CLAVE-DE-PRUEBA/series?query=quijote" />
+  <link rel="start" type="application/atom+xml;profile=opds-catalog;kind=navigation" href="/api/opds/CLAVE-DE-PRUEBA" />
+  <link rel="search" type="application/opensearchdescription+xml" href="/api/opds/CLAVE-DE-PRUEBA/search" />
+  <entry>
+    <updated>2026-12-11T18:17:18</updated>
+    <id>2</id>
+    <title>Con Don Quijote en Sigüenza</title>
+    <summary>Format: Epub</summary>
+    <link rel="subsection" type="application/atom+xml;profile=opds-catalog;kind=navigation" href="/api/opds/CLAVE-DE-PRUEBA/series/2" />
+    <link rel="http://opds-spec.org/image" type="image/jpeg" href="/api/image/series-cover?seriesId=2&amp;apiKey=CLAVE-DE-PRUEBA" />
+    <link rel="http://opds-spec.org/image/thumbnail" type="image/jpeg" href="/api/image/series-cover?seriesId=2&amp;apiKey=CLAVE-DE-PRUEBA" />
+  </entry>
+  <entry>
+    <updated>2026-12-11T18:17:18</updated>
+    <id>1</id>
+    <title>El Ingenioso Hidalgo Don Quijote de la Mancha</title>
+    <summary>Format: Epub</summary>
+    <link rel="subsection" type="application/atom+xml;profile=opds-catalog;kind=navigation" href="/api/opds/CLAVE-DE-PRUEBA/series/1" />
+    <link rel="http://opds-spec.org/image" type="image/jpeg" href="/api/image/series-cover?seriesId=1&amp;apiKey=CLAVE-DE-PRUEBA" />
+    <link rel="http://opds-spec.org/image/thumbnail" type="image/jpeg" href="/api/image/series-cover?seriesId=1&amp;apiKey=CLAVE-DE-PRUEBA" />
+  </entry>
+</feed>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns="http://www.w3.org/2005/Atom">
+  <updated>2026-12-11T18:37:27</updated>
+  <id>series-4</id>
+  <title>Pagina de prueba - Storyline</title>
+  <icon>/api/opds/CLAVE-DE-PRUEBA/favicon</icon>
+  <author>
+    <name>Kavita</name>
+    <uri>https://www.kavitareader.com</uri>
+  </author>
+  <link rel="self" type="application/atom+xml;profile=opds-catalog;kind=acquisition" href="/api/opds/CLAVE-DE-PRUEBA/series/4" />
+  <link rel="start" type="application/atom+xml;profile=opds-catalog;kind=navigation" href="/api/opds/CLAVE-DE-PRUEBA" />
+  <link rel="search" type="application/opensearchdescription+xml" href="/api/opds/CLAVE-DE-PRUEBA/search" />
+  <link rel="http://opds-spec.org/image" type="image/jpeg" href="/api/image/series-cover?seriesId=4&amp;apiKey=CLAVE-DE-PRUEBA" />
+  <entry>
+    <updated>2026-12-11T18:37:27</updated>
+    <id>4</id>
+    <title>Continue Reading from: ⬤ Pagina de prueba - Issue #1</title>
+    <summary>File Type: x-cbz - 66.81 KB</summary>
+    <extent xmlns="http://purl.org/dc/terms/">66.81 KB</extent>
+    <format xmlns="http://purl.org/dc/terms/format">Archive</format>
+    <content type="text">application/x-cbz</content>
+    <link rel="http://opds-spec.org/image" type="image/jpeg" href="/api/image/chapter-cover?chapterId=4&amp;apiKey=CLAVE-DE-PRUEBA" />
+    <link rel="http://opds-spec.org/image/thumbnail" type="image/jpeg" href="/api/image/chapter-cover?chapterId=4&amp;apiKey=CLAVE-DE-PRUEBA" />
+    <link rel="http://opds-spec.org/acquisition/open-access" type="application/x-cbz" href="/api/opds/CLAVE-DE-PRUEBA/series/4/volume/4/chapter/4/download/Pagina%20de%20prueba%2001.cbz" title="Pagina%20de%20prueba%2001.cbz" p5:count="6" xmlns:p5="http://vaemendis.net/opds-pse/ns" />
+    <link rel="http://vaemendis.net/opds-pse/stream" type="image/jpeg" href="/api/opds/CLAVE-DE-PRUEBA/image?libraryId=2&amp;seriesId=4&amp;volumeId=4&amp;chapterId=4&amp;pageNumber={pageNumber}" p5:count="6" p5:lastRead="6" p5:lastReadDate="2026-12-11T18:30:37" xmlns:p5="http://vaemendis.net/opds-pse/ns" />
+  </entry>
+  <entry>
+    <updated>2026-12-11T18:37:27</updated>
+    <id>4</id>
+    <title>⬤ Pagina de prueba - Issue #1</title>
+    <summary>File Type: x-cbz - 66.81 KB</summary>
+    <extent xmlns="http://purl.org/dc/terms/">66.81 KB</extent>
+    <format xmlns="http://purl.org/dc/terms/format">Archive</format>
+    <content type="text">application/x-cbz</content>
+    <link rel="http://opds-spec.org/image" type="image/jpeg" href="/api/image/chapter-cover?chapterId=4&amp;apiKey=CLAVE-DE-PRUEBA" />
+    <link rel="http://opds-spec.org/image/thumbnail" type="image/jpeg" href="/api/image/chapter-cover?chapterId=4&amp;apiKey=CLAVE-DE-PRUEBA" />
+    <link rel="http://opds-spec.org/acquisition/open-access" type="application/x-cbz" href="/api/opds/CLAVE-DE-PRUEBA/series/4/volume/4/chapter/4/download/Pagina%20de%20prueba%2001.cbz" title="Pagina%20de%20prueba%2001.cbz" p5:count="6" xmlns:p5="http://vaemendis.net/opds-pse/ns" />
+    <link rel="http://vaemendis.net/opds-pse/stream" type="image/jpeg" href="/api/opds/CLAVE-DE-PRUEBA/image?libraryId=2&amp;seriesId=4&amp;volumeId=4&amp;chapterId=4&amp;pageNumber={pageNumber}" p5:count="6" p5:lastRead="6" p5:lastReadDate="2026-12-11T18:30:37" xmlns:p5="http://vaemendis.net/opds-pse/ns" />
+  </entry>
+</feed>
