@@ -1,0 +1,351 @@
+-- Escenarios con nombre. Cada uno describe algo que le puede pasar a una biblioteca de verdad.
+-- Al terminar, el corredor deja que todo se asiente y comprueba los invariantes (invariantes.lua).
+return function(run, World)
+    local L = { mode = "laptop" }
+    local N = { mode = "nube", overwrite = true } -- un WebDAV de nube: sin laptop, sobrescribe
+    local NS = { mode = "nube", overwrite = true, etag = false } -- y uno sin ETag
+    local is = World.is
+    local function cat(w) return w:catalog() end
+    local function count(t) local n = 0 for _ in pairs(t or {}) do n = n + 1 end return n end
+
+    ----------------------------------------------------------------- archivos
+    run("alta en una Boox llega a la otra y a la laptop", L, function(w)
+        local A, B = w:device("A"), w:device("B")
+        A:add("libros/uno.epub"); A:sync(); B:sync()
+    end)
+    run("alta en la laptop baja a todas las Boox", L, function(w)
+        local A, B = w:device("A"), w:device("B")
+        w:laptopAdd("libros/uno.epub"); w:laptopAdd("estudio/Física/dos.pdf"); A:sync(); B:sync()
+    end)
+    run("nombres difíciles (acentos, espacios, &, paréntesis, ñ)", L, function(w)
+        local A, B = w:device("A"), w:device("B")
+        for _, key in ipairs({ "libros/Cien años de soledad (edición 2).epub", "estudio/Cálculo & Álgebra/Tema 1 – límites.pdf",
+            "libros/El niño y la ñandú.epub", "estudio/Física/100% real+extra.pdf", "libros/a#b.epub" }) do A:add(key) end
+        A:sync(); B:sync()
+    end)
+    run("varias materias, una carpeta de estudio nueva en la laptop", L, function(w)
+        local A = w:device("A")
+        w:laptopAdd("estudio/Historia/uno.pdf"); w:laptopAdd("estudio/Historia/dos.pdf"); w:laptopAdd("estudio/Química/tres.pdf")
+        A:add("estudio/Física/cuatro.pdf"); A:sync()
+    end)
+    run("«quitar de este dispositivo»: la otra Boox y la nube lo conservan, y no vuelve", L, function(w, expect)
+        local A, B = w:device("A"), w:device("B")
+        A:add("libros/uno.epub"); A:add("libros/dos.epub"); A:sync(); B:sync()
+        A:removeHere("libros/uno.epub"); A:sync(); B:sync(); A:sync()
+        expect(B:has("libros/uno.epub") and not A:has("libros/uno.epub"), "A lo quitó y B lo conserva")
+    end)
+    run("«quitar de este dispositivo» y «volver a bajar»", L, function(w)
+        local A, B = w:device("A"), w:device("B")
+        A:add("libros/uno.epub"); A:sync(); B:sync()
+        A:removeHere("libros/uno.epub"); A:sync(); A:bringBack("libros/uno.epub"); A:sync()
+    end)
+    run("«borrar de todos»: desaparece de las demás Boox y la nube conserva el archivo", L, function(w, expect)
+        local A, B, C = w:device("A"), w:device("B"), w:device("C")
+        A:add("libros/uno.epub"); A:add("libros/dos.epub"); A:sync(); B:sync()
+        A:removeEverywhere("libros/uno.epub"); A:sync(); B:sync(); C:sync()
+        expect(w:inCloud("libros/uno.epub"), "el archivo sigue en la nube (es una lápida, no un borrado)")
+    end)
+    run("«borrar de todos» y restaurar desde la papelera", L, function(w)
+        local A, B = w:device("A"), w:device("B")
+        A:add("libros/uno.epub"); A:sync(); B:sync()
+        A:removeEverywhere("libros/uno.epub"); A:sync(); B:sync()
+        B:restore("libros/uno.epub"); B:sync(); A:sync(); B:sync()
+    end)
+    run("la laptop borra: las Boox lo quitan y no resucita aunque suban antes", L, function(w)
+        local A, B = w:device("A"), w:device("B")
+        A:add("libros/uno.epub"); A:add("libros/dos.epub"); A:sync(); B:sync()
+        w:laptopDelete("libros/uno.epub"); A:sync(); B:sync(); A:sync()
+    end)
+    run("la laptop renombra un libro: el viejo se va y el nuevo llega", L, function(w)
+        local A = w:device("A")
+        A:add("libros/viejo.epub"); A:sync()
+        w:laptopRename("libros/viejo.epub", "libros/nuevo.epub"); A:sync()
+    end)
+    run("la laptop mueve un libro de materia", L, function(w)
+        local A = w:device("A")
+        A:add("estudio/Física/a.pdf"); A:sync()
+        w:laptopRename("estudio/Física/a.pdf", "estudio/Química/a.pdf"); A:sync()
+    end)
+    run("la laptop borra y vuelve a poner el mismo libro", L, function(w)
+        local A, B = w:device("A"), w:device("B")
+        A:add("libros/uno.epub"); A:sync(); B:sync()
+        w:laptopDelete("libros/uno.epub"); A:sync(); B:sync()
+        w:laptopAdd("libros/uno.epub"); A:sync(); B:sync()
+    end)
+    run("«borrar de todos» en la Boox y la laptop vuelve a poner el archivo (altas.json)", L, function(w)
+        local A, B = w:device("A"), w:device("B")
+        A:add("libros/uno.epub"); A:sync(); B:sync()
+        A:removeEverywhere("libros/uno.epub"); A:sync(); B:sync()
+        w:laptopDelete("libros/uno.epub"); A:sync()
+        w:laptopAdd("libros/uno.epub"); A:sync(); B:sync(); A:sync()
+    end)
+    run("borrado fuera de Obsidian: sin abrirlo la Boox lo vuelve a subir; al abrirlo queda la lápida", L, function(w, expect)
+        local A = w:device("A")
+        w:laptopAdd("libros/uno.epub"); w:laptopAdd("libros/dos.epub"); A:sync()
+        w:laptopDeleteOutside("libros/uno.epub"); w:laptopOpen()
+        A:sync()
+        expect(not A:has("libros/uno.epub") and not w:inCloud("libros/uno.epub"), "con la lápida, la Boox lo quita y no lo vuelve a subir")
+    end)
+    run("falta media biblioteca (carpeta sin montar): no se marca nada como borrado", L, function(w, expect)
+        local A = w:device("A")
+        for i = 1, 8 do w:laptopAdd("libros/l" .. i .. ".epub") end
+        A:sync()
+        local saved = {}
+        for i = 1, 6 do saved[i] = w.server.files["dav/Biblioteca/libros/l" .. i .. ".epub"]; w.server.files["dav/Biblioteca/libros/l" .. i .. ".epub"] = nil end
+        local n, suspicious = w:laptopOpen()
+        expect(suspicious and n == 6, "se sospecha de un error")
+        A:sync()
+        expect(count(w:srvJson("quitados.json")) == 0, "no se escribió ninguna lápida")
+        for i = 1, 6 do w.server.files["dav/Biblioteca/libros/l" .. i .. ".epub"] = saved[i] end -- vuelve el disco
+        w.seen = {}; for i = 1, 8 do w.seen["libros/l" .. i .. ".epub"] = true end
+        A:sync()
+    end)
+    run("borrados masivos (más de 5): se retienen y no se borra nada sin confirmar", L, function(w, expect)
+        local A, B = w:device("A"), w:device("B")
+        for i = 1, 12 do w:laptopAdd("libros/m" .. i .. ".epub") end
+        A:sync(); B:sync()
+        for i = 1, 12 do w:laptopDelete("libros/m" .. i .. ".epub") end
+        local r = B:sync()
+        local left = #B:keys()
+        expect(left == 7, "B borró solo 5 de 12 sin confirmar (le quedan " .. left .. ")")
+        local held = w.Removed.held(B.store)
+        expect(#held == 7, "7 retenidos para confirmar (hay " .. #held .. ")")
+    end)
+    run("100 libros: el segundo sync no sube ni baja nada", L, function(w, expect)
+        local A, B = w:device("A"), w:device("B")
+        for i = 1, 50 do A:add("libros/a" .. i .. ".epub") end
+        for i = 1, 50 do w:laptopAdd("estudio/Mat/b" .. i .. ".pdf") end
+        A:sync(); B:sync(); A:sync()
+        local before = w.requests
+        local r = A:sync()
+        expect(r.ok, "el sync sin cambios funciona")
+        expect(w.requests - before < 40, "pocas peticiones sin cambios (" .. (w.requests - before) .. ")")
+    end)
+
+    ----------------------------------------------------------------- red y servidor
+    run("la Boox sin wifi: sus cambios esperan y luego se juntan", L, function(w)
+        local A, B = w:device("A"), w:device("B")
+        A:add("libros/uno.epub"); A:sync(); B:sync()
+        B.net = "off"
+        w:laptopAdd("libros/dos.epub"); A:add("libros/tres.epub"); A:sync()
+        B:add("libros/cuatro.epub"); B:sync()
+        B.net = "on"; B:sync(); A:sync(); B:sync()
+    end)
+    run("«restaurar» de una Boox no cancela un «borrar de todos» posterior de otra", L, function(w)
+        local A, B = w:device("A"), w:device("B")
+        A:add("libros/uno.epub"); A:sync(); B:sync()
+        A:removeEverywhere("libros/uno.epub"); A:sync(); B:sync()
+        w:tick(100); A:restore("libros/uno.epub") -- A aún no lo ha enviado…
+        w:tick(100); B:restore("libros/uno.epub"); B:sync(); B:removeEverywhere("libros/uno.epub"); B:sync() -- …y B lo vuelve a borrar después
+        A:sync(); B:sync(); A:sync()
+    end)
+    run("la laptop apagada: la Boox falla con aviso y no pierde nada", L, function(w, expect)
+        local A = w:device("A")
+        A:add("libros/uno.epub"); A:sync()
+        w.laptopOn = false
+        A:add("libros/dos.epub")
+        local r = A:sync()
+        expect(A:has("libros/dos.epub") and A:has("libros/uno.epub"), "los archivos locales siguen")
+        w.laptopOn = true; A:sync()
+    end)
+    run("la red se corta en cada paso de una sincronización (503 en cada tipo de petición)", L, function(w)
+        local A, B = w:device("A"), w:device("B")
+        for i = 1, 4 do A:add("libros/n" .. i .. ".epub") end
+        A:add("estudio/Mat/p.pdf")
+        local kinds = { is("GET", "biblioteca%.json$"), is("PUT", "biblioteca%.json$"), is("PROPFIND", ".*"), is("PUT", "%.epub$"),
+            is("MKCOL", ".*"), is("GET", "laptop%.json$"), is("GET", "quitados%.json$"), is("GET", "marcas%.json$") }
+        for _, match in ipairs(kinds) do
+            w:fail(match, "503"); A:sync(); w:clearFaults()
+            w:fail(match, "429"); B:sync(); w:clearFaults()
+        end
+    end)
+    run("el catálogo ilegible o vacío (portal cautivo, 200 sin JSON) no se pisa", L, function(w, expect)
+        local A, B = w:device("A"), w:device("B")
+        A:add("libros/uno.epub"); A:sync(); B:sync()
+        A:removeEverywhere("libros/uno.epub"); A:sync()
+        local before = cat(w)
+        for _, kind in ipairs({ "cuerpo", "vacio", "500" }) do
+            w:fail(is("GET", "biblioteca%.json$"), kind, 6); B:sync(); w:clearFaults()
+        end
+        expect(count(cat(w).removed) == count(before.removed), "la lápida sigue en el catálogo")
+    end)
+    run("portal cautivo: PROPFIND con 200 y una página no es «la nube está vacía»", L, function(w, expect)
+        local A, B = w:device("A"), w:device("B")
+        w:laptopAdd("libros/uno.epub"); w:laptopAdd("libros/dos.epub"); A:sync(); B:sync()
+        B:removeEverywhere("libros/uno.epub")
+        w:fail(is("PROPFIND", "."), "cuerpo", 4); B:sync(); w:clearFaults()
+        expect(w:inCloud("libros/dos.epub"), "no se tocó nada de la nube")
+    end)
+    run("descarga que se corta a la mitad no deja archivos a medias", L, function(w, expect)
+        local A, B = w:device("A"), w:device("B")
+        w:laptopAdd("libros/grande.epub", string.rep("x", 9000)); A:sync()
+        w.truncate = function(path) return path:match("grande") end
+        B:sync()
+        expect(not B:has("libros/grande.epub"), "no se guardó el archivo cortado")
+        w.truncate = nil
+    end)
+    run("un archivo JSON de la laptop con basura no tumba la sincronización de archivos", L, function(w)
+        local A = w:device("A")
+        A:add("libros/uno.epub"); A:sync()
+        for _, name in ipairs({ "laptop.json", "marcas.json", "borrados.json", "porleer.json", "versiones.json", "marcas-libros.json", "altas.json" }) do
+            w.server.files["dav/Biblioteca/" .. name] = { data = "{no es json", etag = '"x"' }
+        end
+        A:sync(); A:add("libros/dos.epub"); A:sync()
+        for _, name in ipairs({ "laptop.json", "marcas.json", "borrados.json", "porleer.json", "versiones.json", "marcas-libros.json", "altas.json" }) do
+            w.server.files["dav/Biblioteca/" .. name] = nil
+        end
+    end)
+    run("dos Boox sincronizan a la vez (la otra escribe el catálogo en medio)", L, function(w, expect)
+        local A, B = w:device("A"), w:device("B")
+        A:add("libros/a.epub"); B:add("libros/b.epub"); A:sync(); B:sync(); A:sync()
+        A:read("libros/a.epub", 0.4); B:read("libros/b.epub", 0.7)
+        w:tick(120)
+        local busy = false
+        w.faults[#w.faults + 1] = function(r)
+            if not busy and r.method == "PUT" and r.url:match("biblioteca%.json$") then busy = true; B:sync() end
+            return nil
+        end
+        A:sync()
+        w:clearFaults()
+        local c = cat(w)
+        expect(c.books["a.epub"].progress == 0.4 and c.books["b.epub"].progress == 0.7, "los dos progresos están")
+    end)
+    run("412 forzado en varios intentos seguidos", L, function(w)
+        local A = w:device("A")
+        A:add("libros/uno.epub"); A:sync()
+        w:fail(is("PUT", "biblioteca%.json$"), "412", 3)
+        A:read("libros/uno.epub", 0.3); A:sync()
+    end)
+
+    ----------------------------------------------------------------- nube sola (Nextcloud, Yandex…)
+    for _, variant in ipairs({ { "con ETag", N }, { "sin ETag", NS } }) do
+        local label, opts = variant[1], variant[2]
+        run("nube sola (" .. label .. "): altas, bajas, quitar y borrar de todos", opts, function(w, expect)
+            local A, B = w:device("A"), w:device("B")
+            A:add("libros/uno.epub"); A:add("libros/dos.epub"); A:add("libros/tres.epub")
+            A:sync("manual:libros"); B:sync("manual:libros")
+            A:removeHere("libros/uno.epub"); A:removeEverywhere("libros/dos.epub")
+            A:sync("manual:libros"); B:sync("manual:libros"); A:sync("manual:libros")
+            expect(B:has("libros/uno.epub") and not B:has("libros/dos.epub"), "B conserva uno y pierde dos")
+        end)
+        run("nube sola (" .. label .. "): estudio con materias y progreso", opts, function(w)
+            local A, B = w:device("A"), w:device("B")
+            A:add("estudio/Física/a.pdf"); A:add("estudio/Química/b.pdf"); A:sync("manual:estudio"); B:sync("manual:estudio")
+            A:read("estudio/Física/a.pdf", 0.5); w:tick(100); A:sync("manual:estudio")
+            B:read("estudio/Física/a.pdf", 0.8); w:tick(100); B:sync("manual:estudio"); A:sync("manual:estudio")
+        end)
+    end
+    run("nube sola: la nube pierde un archivo por fuera y la Boox lo vuelve a subir", N, function(w, expect)
+        local A = w:device("A")
+        A:add("libros/uno.epub"); A:sync("manual:libros")
+        w.server.files["dav/Biblioteca/libros/uno.epub"] = nil
+        A:sync("manual:libros")
+        expect(w:inCloud("libros/uno.epub"), "se vuelve a subir lo que solo está en la Boox")
+    end)
+
+    ----------------------------------------------------------------- progreso y relojes
+    run("progreso: gana lo último que se leyó, en cualquier Boox", L, function(w)
+        local A, B = w:device("A"), w:device("B")
+        A:add("libros/uno.epub"); A:sync(); B:sync()
+        A:read("libros/uno.epub", 0.2); w:tick(60); A:sync()
+        B:read("libros/uno.epub", 0.9); w:tick(60); B:sync()
+        A:read("libros/uno.epub", 0.95); w:tick(60); A:sync(); B:sync()
+    end)
+    run("progreso: leer desde el principio de nuevo baja el progreso", L, function(w)
+        local A, B = w:device("A"), w:device("B")
+        A:add("libros/uno.epub"); A:sync(); B:sync()
+        A:read("libros/uno.epub", 0.9); w:tick(60); A:sync(); B:sync()
+        w:tick(3600)
+        B:read("libros/uno.epub", 0.05); w:tick(60); B:sync(); A:sync()
+    end)
+    run("relojes desfasados (+5 h y −3 h): se respeta el orden real de lectura", L, function(w)
+        local A, B, C = w:device("A"), w:device("B", { offset = 18000 }), w:device("C", { offset = -10800 })
+        A:add("libros/uno.epub"); A:sync(); B:sync(); C:sync()
+        A:read("libros/uno.epub", 0.3); A:sync(); w:tick(600)
+        B:read("libros/uno.epub", 0.5); B:sync(); w:tick(600)
+        C:read("libros/uno.epub", 0.7); C:sync(); w:tick(600)
+        A:read("libros/uno.epub", 0.2); A:sync(); B:sync(); C:sync()
+    end)
+    run("abrir un libro en 0 % no pisa el 80 % de otra Boox", L, function(w, expect)
+        local A, B = w:device("A"), w:device("B")
+        A:add("libros/uno.epub"); A:sync(); B:sync()
+        A:read("libros/uno.epub", 0.8); w:tick(60); A:sync()
+        B:sync() -- B no lo ha leído
+        expect(cat(w).books["uno.epub"].progress == 0.8, "sigue en 80 %")
+    end)
+
+    ----------------------------------------------------------------- subrayados, notas, posición
+    run("subrayado en la Boox llega al catálogo (y borrarlo lo quita)", L, function(w, expect)
+        local A = w:device("A")
+        A:add("estudio/Física/a.pdf"); A:sync()
+        A:highlight("estudio/Física/a.pdf", 3, "primero"); A:highlight("estudio/Física/a.pdf", 4, "segundo"); A:sync()
+        expect(#(cat(w).annotations or {})["estudio/Física/a.pdf"] == 2, "dos subrayados publicados")
+        A:eraseHighlight("estudio/Física/a.pdf", 1); A:sync()
+    end)
+    run("subrayado de la laptop llega a la Boox; si la laptop lo quita, se va", L, function(w, expect)
+        local A, B = w:device("A"), w:device("B")
+        A:add("estudio/Física/a.pdf"); A:sync(); B:sync()
+        w:laptopMark("estudio/Física/a.pdf", "m1", 5); w:laptopMark("estudio/Física/a.pdf", "m2", 6)
+        A:sync(); B:sync()
+        w:laptopUnmark("estudio/Física/a.pdf", "m1"); A:sync(); B:sync()
+    end)
+    run("la laptop borra un subrayado hecho en la Boox", L, function(w, expect)
+        local A = w:device("A")
+        A:add("estudio/Física/a.pdf"); A:sync()
+        local mark = A:highlight("estudio/Física/a.pdf", 2, "mío"); A:highlight("estudio/Física/a.pdf", 9, "otro"); A:sync()
+        w:laptopEraseBooxMark("estudio/Física/a.pdf", mark); A:sync(); A:sync()
+        expect(#A:annotations("estudio/Física/a.pdf") == 1, "en la Boox queda uno")
+    end)
+    run("notas y subrayados de un EPUB llegan al catálogo", L, function(w, expect)
+        local A = w:device("A")
+        A:add("libros/uno.epub"); A:sync()
+        local ann = A:highlight("libros/uno.epub", 7, "frase subrayada"); ann.note = "mi nota"
+        A:sync()
+        local marks = (cat(w).epub_marks or {})["libros/uno.epub"]
+        expect(marks and #marks == 1 and marks[1].note == "mi nota", "la nota del EPUB llegó")
+        A:eraseHighlight("libros/uno.epub", 1); A:sync()
+        local after = (cat(w).epub_marks or {})["libros/uno.epub"]
+        expect(after and #after == 0, "la lista vacía se publica (así la laptop sabe que se borraron)")
+    end)
+    run("dos Boox con el mismo PDF: los subrayados de las dos se conservan", L, function(w, expect)
+        local A, B = w:device("A"), w:device("B")
+        w:laptopAdd("estudio/Física/a.pdf"); A:sync(); B:sync()
+        A:highlight("estudio/Física/a.pdf", 1, "de A"); B:highlight("estudio/Física/a.pdf", 2, "de B")
+        A:sync(); B:sync(); A:sync()
+        local n = #((cat(w).annotations or {})["estudio/Física/a.pdf"] or {})
+        expect(n == 2, "el catálogo debería tener los 2 subrayados y tiene " .. n .. " (límite conocido: gana la última escritura)")
+    end)
+    run("posición de lectura de un PDF entre la laptop y la Boox", L, function(w, expect)
+        local A = w:device("A")
+        w:laptopAdd("estudio/Física/a.pdf"); A:sync()
+        w:tick(60); w:laptopReadPage("estudio/Física/a.pdf", 50); A:sync()
+        expect(w.docs[A:path("estudio/Física/a.pdf")].last_page == 50, "la Boox va a la página 50")
+        w:tick(600); A:read("estudio/Física/a.pdf", 0.8); A:sync()
+        expect((cat(w).positions or {})["estudio/Física/a.pdf"].page == 80, "la laptop recibe la página 80")
+    end)
+
+    ----------------------------------------------------------------- «Por leer»
+    run("«Por leer»: de la Boox a la laptop y al revés", L, function(w)
+        local A, B = w:device("A"), w:device("B")
+        w:laptopAdd("estudio/Mat/a.pdf"); w:laptopAdd("estudio/Mat/b.pdf"); w:laptopAdd("estudio/Mat/c.pdf")
+        A:sync(); B:sync()
+        A:queueAdd("estudio/Mat/a.pdf"); A:sync()
+        w:laptopQueue("agregar", "estudio/Mat/b.pdf"); B:sync(); A:sync()
+        w:tick(60); w:laptopQueue("quitar", "estudio/Mat/a.pdf"); A:sync(); B:sync()
+    end)
+    run("«Por leer»: dos Boox agregan a la vez (límite conocido: la lista es de cada Boox; la laptop ve la de la última)", { mode = "laptop", check = { queue = false } }, function(w, expect)
+        local A, B = w:device("A"), w:device("B")
+        for _, k in ipairs({ "x", "y", "z" }) do w:laptopAdd("estudio/Mat/" .. k .. ".pdf") end
+        A:sync(); B:sync()
+        A:queueAdd("estudio/Mat/x.pdf"); B:queueAdd("estudio/Mat/y.pdf")
+        local busy = false
+        w.faults[#w.faults + 1] = function(r)
+            if not busy and r.method == "PUT" and r.url:match("biblioteca%.json$") then busy = true; B:sync() end
+            return nil
+        end
+        A:sync(); w:clearFaults(); A:sync(); B:sync()
+        local q = cat(w).queue or {}
+        expect(#q >= 1 and #q <= 2, "el catálogo tiene una lista válida sin repetidos")
+        expect(#A.store:queue() == 1 and #B.store:queue() == 1, "cada Boox conserva la suya")
+    end)
+end

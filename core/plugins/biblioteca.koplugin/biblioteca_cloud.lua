@@ -160,14 +160,14 @@ end
 
 --- Lo que solo existe con la laptop vinculada: PDF reconocidos, página donde te quedaste,
 -- subrayados y la lista «Por leer».
-local function laptopSteps(ctx, catalog, root, section, local_books, queue, skew)
+local function laptopSteps(ctx, catalog, root, section, local_books, queue, skew, by)
     local conf, result = ctx.conf, ctx.result
     local function fromLaptop(name) return readJson(conf, name) end
     result.updated = replaceChanged(conf, root, catalog, fromLaptop("versiones.json"), section, local_books, result.down)
     result.positions = Position.run(catalog, fromLaptop("laptop.json"), section, local_books, skew)
     Neo.run(local_books) -- antes: así se envían con los demás
     result.marks = Marks.run(catalog, fromLaptop("marcas.json"), fromLaptop("borrados.json"), section, local_books)
-    result.annotations = Annotations.run(catalog, section, local_books)
+    result.annotations = Annotations.run(catalog, section, local_books, by)
     if section == "estudio" and queue then
         local ops = fromLaptop("porleer.json").ops
         ops = type(ops) == "table" and ops or {}
@@ -223,7 +223,7 @@ function Cloud.sync(conf, dir, local_books, device, section, queue, rm, prog)
     ctx.result.progress = Progress.run(prog or { state = {} }, alive, ctx.books, section, device, skew)
     downloadRemote(ctx, dir, here)
 
-    if conf.lector_id then laptopSteps(ctx, catalog, root, section, local_books, queue, skew) end
+    if conf.lector_id then laptopSteps(ctx, catalog, root, section, local_books, queue, skew, prog and prog.device_id or device) end
 
     catalog.updated = os.time()
     catalog.updated_by = device
@@ -246,7 +246,7 @@ end
 
 --- Guarda en el catálogo los subrayados de un documento. `field` es
 -- "annotations" (PDF) o "epub_marks" (libros sin páginas fijas).
-function Cloud.pushMarks(conf, key, annotations, deleted, field)
+function Cloud.pushMarks(conf, key, annotations, deleted, field, by)
     field = field or "annotations"
     local read = Catalog.read(conf)
     local catalog = read.data
@@ -255,7 +255,9 @@ function Cloud.pushMarks(conf, key, annotations, deleted, field)
     if type(catalog[field]) ~= "table" then catalog[field] = {} end
     if type(catalog.deleted) ~= "table" then catalog.deleted = {} end
     -- en los libros, la lista vacía también se guarda: dice que ya no hay ninguno
-    catalog[field][key] = (#annotations > 0 or field == "epub_marks") and annotations or nil
+    -- lo de otras Boox en este documento se conserva; solo se reemplaza lo de esta
+    local list = Annotations.publish(catalog[field][key], annotations, by or "boox")
+    catalog[field][key] = (#list > 0 or field == "epub_marks") and list or nil
     catalog.deleted[key] = (#deleted.ids + #deleted.boox > 0) and deleted or nil
     Catalog.commit(conf, before, catalog, read.etag)
     return { sent = true }

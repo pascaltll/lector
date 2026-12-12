@@ -15,22 +15,27 @@ M.decode = function(s)
     local i = 1
     local function ws() i = s:find("%S", i) or #s + 1 end
     local val
-    local function str() local j = i + 1; local o = {}
-        while true do local c = s:sub(j, j)
-            if c == '"' then i = j + 1; return table.concat(o) end
-            if c == "\\" then local n = s:sub(j + 1, j + 1)
-                if n == "u" then o[#o + 1] = utf8.char(tonumber(s:sub(j + 2, j + 5), 16)); j = j + 6
-                else o[#o + 1] = ({ n = "\n", t = "\t", r = "\r" })[n] or n; j = j + 2 end
-            else o[#o + 1] = c; j = j + 1 end end end
+    local function str() if s:sub(i, i) ~= '"' then error("JSON inválido") end local j = i + 1; local o = {}
+        while true do
+            local e = s:find('["\\]', j) -- trozos enteros, no letra a letra
+            if not e then error("JSON cortado") end
+            if e > j then o[#o + 1] = s:sub(j, e - 1) end
+            local c = s:sub(e, e)
+            if c == '"' then i = e + 1; return table.concat(o) end
+            local n = s:sub(e + 1, e + 1)
+            if n == "u" then o[#o + 1] = (function(cp) return cp < 256 and string.char(cp) or "?" end)(tonumber(s:sub(e + 2, e + 5), 16)); j = e + 6
+            else o[#o + 1] = ({ n = "\n", t = "\t", r = "\r" })[n] or n; j = e + 2 end
+        end end
     function val() ws(); local c = s:sub(i, i)
         if c == "{" then local t = {}; i = i + 1; ws(); if s:sub(i, i) == "}" then i = i + 1; return t end
             while true do ws(); local k = str(); ws(); i = i + 1; t[k] = val(); ws(); local d = s:sub(i, i); i = i + 1; if d == "}" then return t end end
         elseif c == "[" then local t = {}; i = i + 1; ws(); if s:sub(i, i) == "]" then i = i + 1; return t end
             while true do t[#t + 1] = val(); ws(); local d = s:sub(i, i); i = i + 1; if d == "]" then return t end end
         elseif c == '"' then return str()
-        else local w = s:match("^[%w%.%-%+]+", i); i = i + #w
+        else local w = s:match("^[%w%.%-%+]+", i); if not w then error("JSON inválido") end i = i + #w
             if w == "true" then return true elseif w == "false" then return false elseif w == "null" then return nil end
             return tonumber(w) end end
-    return val()
+    local v = val(); ws(); if i <= #s then error("JSON con basura al final") end
+    return v
 end
 return M

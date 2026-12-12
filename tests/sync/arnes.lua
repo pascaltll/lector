@@ -21,9 +21,11 @@ package.loaded["libs/libkoreader-lfs"] = {
     attributes = function(p, what) local s = tonumber(sh("stat -c %s '" .. p .. "' 2>/dev/null")); if what == "size" then return s end return s and "file" end,
     mkdir = function(p) os.execute("mkdir -p '" .. p .. "'") end }
 package.loaded["biblioteca_http"] = { enc = function(s) return (s:gsub("[^%w%-%._~]", function(c) return string.format("%%%02X", c:byte()) end)) end }
-for _, n in ipairs({ "biblioteca_position", "biblioteca_annotations", "biblioteca_marks", "biblioteca_neo", "biblioteca_queue" }) do package.loaded[n] = {} end
+for _, n in ipairs({ "biblioteca_position", "biblioteca_marks", "biblioteca_neo", "biblioteca_queue" }) do package.loaded[n] = {} end
 package.loaded["biblioteca_position"].run = function() return { received = 0 } end
-package.loaded["biblioteca_annotations"].run = function() return 0 end
+package.loaded["biblioteca_neo"] = {}
+local Annotations = require("biblioteca_annotations") -- el real: pushMarks usa Annotations.publish
+Annotations.run = function() return 0 end
 package.loaded["biblioteca_marks"].run = function() return 0 end
 package.loaded["biblioteca_neo"].run = function() end
 package.loaded["biblioteca_lector"] = { find = function(c) return c.url end }

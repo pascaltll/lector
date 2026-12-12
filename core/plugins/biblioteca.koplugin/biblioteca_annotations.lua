@@ -48,9 +48,30 @@ function Annotations.bookMarks(path, list, neo)
     return out
 end
 
---- Modifica `catalog.annotations` (PDF) y `catalog.epub_marks`. Devuelve cuántos
--- subrayados de PDF se enviaron.
-function Annotations.run(catalog, section, local_books)
+--- Lo que ya publicaron otras Boox de este documento. Cada elemento lleva `by` (el id de quien lo
+-- publicó): así una Boox que no subrayó nada no borra lo de otra, ni dos que sí lo hicieron se pisan.
+-- Lo que no trae `by` es de una versión anterior: se descarta y su dueña lo vuelve a publicar.
+local function others(list, by)
+    local kept = {}
+    for _, e in ipairs(type(list) == "table" and list or {}) do
+        if type(e) == "table" and e.by and e.by ~= by then kept[#kept + 1] = e end
+    end
+    return kept
+end
+
+function Annotations.publish(previous, mine, by)
+    local out = others(previous, by)
+    for _, e in ipairs(mine) do
+        e.by = by
+        out[#out + 1] = e
+    end
+    return out
+end
+
+--- Modifica `catalog.annotations` (PDF) y `catalog.epub_marks`. `by` = id de esta Boox. Devuelve
+-- cuántos subrayados de PDF se enviaron.
+function Annotations.run(catalog, section, local_books, by)
+    by = by or "boox"
     local DocSettings = require("docsettings")
     if type(catalog.annotations) ~= "table" then catalog.annotations = {} end
     if type(catalog.epub_marks) ~= "table" then catalog.epub_marks = {} end
@@ -58,15 +79,17 @@ function Annotations.run(catalog, section, local_books)
     local neo = Neo.load() or {}
     for _, b in ipairs(local_books) do
         local sidecar = DocSettings:hasSidecarFile(b.path)
+        local key = section .. "/" .. b.name
         if b.name:lower():match("%.pdf$") and sidecar then
-            local list = Annotations.convert(DocSettings:open(b.path):readSetting("annotations"))
-            catalog.annotations[section .. "/" .. b.name] = #list > 0 and list or nil
-            total = total + #list
+            local mine = Annotations.convert(DocSettings:open(b.path):readSetting("annotations"))
+            local list = Annotations.publish(catalog.annotations[key], mine, by)
+            catalog.annotations[key] = #list > 0 and list or nil
+            total = total + #mine
         elseif REFLOW[b.name:lower():match("%.(%w+)$") or ""]
             and (sidecar or neo[Files.canon(b.path)]) then
             -- vacía también se envía: así la laptop sabe que se borraron
             local own = sidecar and DocSettings:open(b.path):readSetting("annotations") or nil
-            catalog.epub_marks[section .. "/" .. b.name] = Annotations.bookMarks(b.path, own, neo)
+            catalog.epub_marks[key] = Annotations.publish(catalog.epub_marks[key], Annotations.bookMarks(b.path, own, neo), by)
         end
     end
     return total

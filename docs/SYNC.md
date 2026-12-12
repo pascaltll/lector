@@ -137,3 +137,30 @@ Compatibilidad: el formato nuevo debe leer el catálogo viejo (`version = 1`) y 
 - **Lápida que revive:** si en la laptop borras un libro con lápida de la Boox y luego lo vuelves a poner, la laptop escribe `altas.json` (`{clave: {tomb_at}}`, con la hora de **esa** lápida); si coincide con la del catálogo, la Boox la quita y baja el libro (`Removed.revive`).
 - Pruebas: `tests/sync/fallos.lua`.
 - **Relojes:** la Boox estima cuánto se adelanta o atrasa el servidor con su cabecera `Date` (se ignora por debajo de 2 min) y publica las horas de lectura y de página ya corregidas (`Dav.skew`). Así una Boox con la hora mal ni gana ni pierde siempre los empates. Las horas de «Por leer» siguen sin corregirse.
+
+## Simulación (pruebas de todo el sistema)
+
+`tests/sync/simulacion.lua` ejecuta el código REAL de sincronización (Cloud, Catalog, Removed, Progress, Marks,
+Annotations, Position, Queue y `Auto.start`) contra un mundo simulado, sin red ni servidor: varias Boox (con
+reloj propio y desfasado), la laptop con las reglas del plugin de Obsidian, y una nube WebDAV genérica
+(con o sin ETag, que sobrescribe). La red falla a propósito (503, 429, 500, 200 con página de portal, descarga
+cortada, 412 por otra Boox escribiendo en medio, wifi apagado, laptop apagada).
+
+- `sim/mundo.lua` el mundo; `sim/invariantes.lua` lo que debe cumplirse al asentarse; `sim/escenarios.lua` casos con
+  nombre; `sim/azar.lua` recorridos al azar (una semilla = siempre la misma secuencia).
+- Correr: `tests/sync/correr.sh` (lo hace también `tests/correr.sh`). Variables: `SEMILLAS` (60), `PARTES`
+  (procesos, máx. 4), `LIMITE` (segundos por prueba antes de cortar, 30), `VERBOSO=1` (nombre de cada prueba al
+  empezar), `TRAZA=1` (últimas peticiones al fallar), `FILTRO="texto"` (solo escenarios cuyo nombre lo contenga).
+- Una semilla que falla: `SEMILLA=n luajit tests/sync/simulacion.lua azar` (`SINRELOJ=1` iguala los relojes).
+  El mensaje trae la lista de acciones; cada prueba lenta o atascada se corta con «TIEMPO AGOTADO» y muestra
+  las últimas peticiones. Al final se listan las 5 pruebas más lentas.
+- Panel visual: `PANEL_JSON=r.json luajit simulacion.lua todo 300 && python3 -I panel.py r.json panel.html`.
+
+Errores reales que encontró (ya corregidos): subrayados de dos Boox sobre el mismo PDF se pisaban (ahora cada
+elemento lleva `by`), un 200 con HTML al listar la nube se tomaba por «nube vacía», y un «restaurar» viejo
+cancelaba un «borrar de todos» más nuevo de otra Boox (ahora `restore` lleva la hora de la lápida vista).
+
+Límites conocidos (no se afirman en las pruebas): «Por leer» es una lista por Boox (con varias gana la última
+que sincroniza); borrar en una Boox y volver a poner el libro en la laptop antes de sincronizar → gana el borrado;
+un PUT que miente con 200 no se puede detectar; lecturas con menos de 2 min de diferencia pueden empatar (la
+corrección de reloj solo actúa por encima de esa tolerancia).

@@ -67,6 +67,8 @@ function Removed.applyOps(rm, catalog, section, remote, device, laptop)
         elseif op.op == "restore" then
             if type(laptop) == "table" and laptop[op.key] then
                 out.unrestorable = out.unrestorable + 1 -- la quitó la laptop: se recupera en Obsidian
+            elseif type(catalog.removed[op.key]) == "table" and op.seen and tonumber(catalog.removed[op.key].at) ~= tonumber(op.seen) then
+                -- otra Boox lo borró de nuevo después de lo que se vio al restaurar: la lápida nueva se queda
             else
                 catalog.removed[op.key] = nil
                 out.forget[#out.forget + 1] = op.key
@@ -223,8 +225,11 @@ function Removed.bringBack(store, key)
 end
 
 --- Restaurar una lápida (se envía en la próxima sincronización).
-function Removed.restore(store, key)
+-- `seen` = hora de la lápida que la persona vio en la papelera: si otra Boox borra de nuevo antes de
+-- que esto llegue, esa lápida es otra y se queda (se compara la hora de la lápida, no relojes distintos).
+function Removed.restore(store, key, seen)
     local rm = append(store, "restore", key)
+    rm.pending[#rm.pending].seen = seen
     rm.applied[key] = nil
     store:set(KEY, rm)
 end

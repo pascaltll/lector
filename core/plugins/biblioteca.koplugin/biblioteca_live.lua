@@ -49,7 +49,7 @@ function Live.new(ui, store)
     if ext ~= "pdf" and not BOOKS[ext] then return end
     local key = keyOf(store, path)
     if not key then return end
-    local self = setmetatable({ ui = ui, conf = conf, key = key, wait = EVERY,
+    local self = setmetatable({ ui = ui, conf = conf, key = key, wait = EVERY, by = require("biblioteca_progress").deviceId(store),
         book = BOOKS[ext], missing = {} }, Live)
     self.tick = function() self:run() end
     self:schedule(3)
@@ -157,8 +157,8 @@ function Live:send(list, deleted, field)
         self.wait = EVERY
         return self:schedule(EVERY)
     end
-    local conf, key = self.conf, self.key
-    self.job = Jobs.run(function() return Cloud.pushMarks(conf, key, list, deleted, field) end, function(res, err)
+    local conf, key, by = self.conf, self.key, self.by
+    self.job = Jobs.run(function() return Cloud.pushMarks(conf, key, list, deleted, field, by) end, function(res, err)
         self.job = nil
         if self.stopped then return end
         if not res then return self:failed(err) end

@@ -57,7 +57,7 @@ function UI:showTrash(items)
         else
             restorable[#restorable + 1] = { text = "Restaurar: " .. label, callback = function()
                 UIManager:close(dlg)
-                Removed.restore(self.store, it.key)
+                Removed.restore(self.store, it.key, it.at)
                 UIManager:show(Dialogs.Toast:new{ text = "Se restaurará en la próxima sincronización" })
                 self:syncCloud()
             end }

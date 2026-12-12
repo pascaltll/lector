@@ -61,6 +61,10 @@ local function list(conf, url)
         source = ltn12.source.string(body),
     })
     if not ok(code) then error("no se pudo listar " .. url .. " (" .. code .. ")", 0) end
+    -- un portal cautivo o un proxy responde 200 con una página: eso no es una carpeta vacía
+    if type(res) ~= "string" or not res:find("multistatus", 1, true) then
+        error("respuesta inválida al listar " .. url, 0)
+    end
     local files, folders = {}, {}
     local function decode(x)
         x = x:gsub("&amp;", "&"):gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&quot;", '"'):gsub("&apos;", "'")
