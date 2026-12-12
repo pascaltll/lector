@@ -98,13 +98,40 @@ end
 
 function Base:onShow()
     if not self.toast then shown_at = socket.gettime() end
+    if self.fast_refresh and not self._fast then
+        -- Diálogo de solo texto (el diccionario): mientras está abierto, refresco rápido de Boox, como con el
+        -- teclado. Con el automático la tarjeta aparecía pasando por estados intermedios que se veían como ruido.
+        self._fast = true
+        require("biblioteca_boox").typing(true)
+    end
     UIManager:setDirty(self, function() return "ui", self.dimen end)
     return true
 end
 
+-- ¿Otro diálogo ya tapa todo el sitio de `w`? Entonces cerrarlo no cambia nada en pantalla.
+local function covered(w)
+    local stack = UIManager._window_stack
+    for i = #stack, 1, -1 do
+        local o = stack[i].widget
+        if o ~= w and o.modal and o.dimen then return o.dimen:contains(w.dimen) end
+    end
+    return false
+end
+
+-- `quiet_close`: al cerrarse no hace el refresco con destello de los diálogos grandes, solo uno normal,
+-- y ninguno si otro diálogo (la tarjeta del diccionario) ya lo tapa. Así pasar del menú a la tarjeta
+-- es una sola actualización de pantalla y no varias seguidas que se ven como ruido.
 function Base:onCloseWidget()
     if self._timer then UIManager:unschedule(self._timer) end
-    UIManager:setDirty(nil, function() return self.toast and "fast" or Eink.close(self.dimen), self.dimen end)
+    if self._fast then
+        self._fast = false
+        require("biblioteca_boox").typing(false)
+    end
+    if self.quiet_close and not self.toast and covered(self) then return end
+    UIManager:setDirty(nil, function()
+        if self.toast then return "fast", self.dimen end
+        return self.quiet_close and "ui" or Eink.close(self.dimen), self.dimen
+    end)
 end
 
 function Base:dismiss()

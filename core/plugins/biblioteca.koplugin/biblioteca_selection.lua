@@ -22,6 +22,11 @@ local COLORS = {
     { "blue", "Vocabulario", 0x9E, 0xCB, 0xFF },
 }
 
+-- Estilos de subrayado: id de KOReader, muestra, y la muestra tachada (con la marca de tachar encima de cada letra).
+local STYLES = {
+    { "lighten", "Abc" }, { "underscore", "Abc" }, { "wavy", "Abc" }, { "strikeout", "Abc", "A̶b̶c̶" },
+}
+
 -- Los botones principales: id de KOReader → texto nuestro, en el orden en que salen.
 local MAIN = {
     { { "02_highlight", "Subrayar", primary = true }, { "07_translate", "Traducir" }, { "06_dictionary", "Diccionario" } },
@@ -82,16 +87,25 @@ local function menu(hl, index)
     if boxes and boxes[#boxes] and boxes[#boxes].y > Device.screen:getHeight() * 0.6 then position = "top" end
 
     local dlg
-    local function run(callback)
+    -- `keep_open`: el menú sigue hasta que la acción abre su propia ventana (el diccionario), que lo cierra al
+    -- terminar su consulta; así no se ve el menú desaparecer, un hueco, y luego la tarjeta.
+    local function run(callback, keep_open)
         return function()
-            if Dialogs.settling() then return end
-            dlg._gone = true
-            UIManager:close(dlg)
+            if Dialogs.settling() or dlg._busy then return end
+            if keep_open then
+                dlg._busy = true
+                UIManager:scheduleIn(4, function() -- por si la consulta no abre nada
+                    if not dlg._gone then dlg._gone = true; UIManager:close(dlg) end
+                end)
+            else
+                dlg._gone = true
+                UIManager:close(dlg)
+            end
             callback()
         end
     end
     dlg = Dialogs.Custom:new{
-        position = position,
+        position = position, quiet_close = true,
         tap_close_callback = function() clearSelection(hl) end,
         builder = function(k, SW)
             local PAPER, ACCENT = k.theme()
@@ -107,20 +121,52 @@ local function menu(hl, index)
             local g = k.px(10)
             local highlight = by_id["02_highlight"]
             if highlight and highlight.enabled and hl.selected_text then
-                local cw = math.floor((CW - 3 * g) / 4)
-                local chips = {}
-                for i, c in ipairs(COLORS) do
-                    if i > 1 then chips[#chips + 1] = k.gap(g) end
-                    local label = k.txt(c[2], "sansb", 13, { color = k.BLACK, max_width = cw - k.px(8) })
-                    chips[#chips + 1] = k.tap(k.box(cw, k.px(42), label, {
-                        bg = Blitbuffer.ColorRGB32(c[3], c[4], c[5], 0xFF), border = k.thin(1), align = "center",
-                    }), run(function()
-                        hl.selected_text.color = c[1]
-                        hl:saveHighlight(true)
-                        hl:clear()
-                    end))
+                -- Estilo (como NeoReader): resaltado, subrayado, ondulado, tachado. El elegido se recuerda.
+                local current = hl.view.highlight.saved_drawer or "lighten"
+                local sw = math.floor((CW - 3 * g) / 4)
+                local styles = {}
+                for i, st in ipairs(STYLES) do
+                    local on = st[1] == current
+                    local word = k.txt(st[2], "sansb", 17, { color = k.BLACK })
+                    local sample
+                    if st[1] == "lighten" then
+                        sample = k.box(word:getSize().w + k.px(10), word:getSize().h, word, { bg = Blitbuffer.COLOR_GRAY_E, align = "center" })
+                    elseif st[1] == "underscore" then
+                        sample = k.VG{ word, k.rule(word:getSize().w, k.thin(2)), align = "center" }
+                    elseif st[1] == "wavy" then
+                        sample = k.VG{ word, k.txt("~~~~", "sansb", 12, { color = k.BLACK }), align = "center" }
+                    else
+                        sample = k.txt(st[3], "sansb", 17, { color = k.BLACK })
+                    end
+                    if i > 1 then styles[#styles + 1] = k.gap(g) end
+                    styles[#styles + 1] = k.tap(k.box(sw, k.px(52), sample, {
+                        bg = PAPER, border = k.thin(on and 3 or 1), border_color = k.BLACK, align = "center", valign = "center",
+                    }), function()
+                        if Dialogs.settling() then return end
+                        hl.view.highlight.saved_drawer = st[1]
+                        dlg:rebuild()
+                    end)
                 end
-                items[#items + 1] = k.row(unpack(chips))
+                items[#items + 1] = k.row(unpack(styles))
+                items[#items + 1] = k.vs(10)
+                -- Colores: solo el círculo, sin nombre.
+                local cells = {}
+                local d = k.px(54)
+                local slot = math.floor(CW / #COLORS)
+                for i, c in ipairs(COLORS) do
+                    local dot = k.box(d, d, nil, {
+                        bg = Blitbuffer.ColorRGB32(c[3], c[4], c[5], 0xFF), border = k.thin(2), border_color = k.BLACK,
+                        radius = math.floor(d / 2),
+                    })
+                    cells[#cells + 1] = k.tap(k.box(slot, d + k.px(8), dot, { bg = PAPER, align = "center", valign = "center" }),
+                        run(function()
+                            hl.selected_text.color = c[1]
+                            hl.selected_text.drawer = current
+                            hl:saveHighlight(true)
+                            hl:clear()
+                        end))
+                end
+                items[#items + 1] = k.row(unpack(cells))
                 items[#items + 1] = k.vs(10)
             end
             local bw = math.floor((CW - 2 * g) / 3)
@@ -137,7 +183,7 @@ local function menu(hl, index)
                     cells[#cells + 1] = k.tap(k.box(bw, h, label, {
                         bg = primary and ACCENT or PAPER, border = primary and 0 or k.thin(1.5),
                         align = "center",
-                    }), on and run(b.callback) or function() end)
+                    }), on and run(b.callback, m[1] == "06_dictionary") or function() end)
                 end
                 if i > 1 then items[#items + 1] = k.vs(10) end
                 items[#items + 1] = k.row(unpack(cells))

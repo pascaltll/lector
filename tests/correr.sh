@@ -13,6 +13,7 @@ paso "módulos cargan"        luajit tests/cargar.lua "$T/exports.txt"
 paso "OPDS (catálogos)"      luajit tests/opds/opds.lua
 paso "refresco (modo rápido)" luajit tests/refresco/modos.lua
 paso "teclados (idiomas)"     luajit tests/teclado.lua
+paso "subrayado (estilos)"    luajit tests/subrayado.lua
 sincro() { local o; o=$(tests/sync/correr.sh 2>&1); echo "$o"; ! grep -qE "[1-9][0-9]* fallos|FALLA|stack traceback" <<<"$o" && grep -q "0 fallos" <<<"$o"; }
 paso "sincronización"        sincro
 echo; [ "$fallos" -eq 0 ] && echo "todo bien" || { echo "$fallos prueba(s) fallan"; exit 1; }

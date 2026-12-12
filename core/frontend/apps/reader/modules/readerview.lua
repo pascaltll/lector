@@ -691,6 +691,23 @@ function ReaderView:drawHighlightRect(bb, _x, _y, rect, drawer, color, draw_note
         else
             bb:paintRectRGB32(x, y + h - 1, w, Size.line.thick, Screen.night_mode and color:invert() or color)
         end
+    elseif drawer == "wavy" then
+        -- Lector: subrayado ondulado (el de NeoReader). Trozos de 2 px que suben y bajan en ciclos de 8 px.
+        if not color then
+            color = Blitbuffer.COLOR_GRAY_4
+        end
+        local wave = { 0, 1, 2, 1 }
+        local base = y + h - 3
+        for i = 0, math.ceil(w / 2) - 1 do
+            local px = x + i * 2
+            local seg = math.min(2, x + w - px)
+            local py = base + wave[i % 4 + 1]
+            if Blitbuffer.isColor8(color) then
+                bb:paintRect(px, py, seg, Size.line.thick, color)
+            else
+                bb:paintRectRGB32(px, py, seg, Size.line.thick, Screen.night_mode and color:invert() or color)
+            end
+        end
     elseif drawer == "strikeout" then
         if not color then
             color = Blitbuffer.COLOR_BLACK

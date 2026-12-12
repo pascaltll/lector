@@ -350,6 +350,7 @@ end
 local highlight_style = {
     {_("Lighten"), "lighten"},
     {_("Underline"), "underscore"},
+    {_("Wavy underline"), "wavy"}, -- Lector: como NeoReader
     {_("Strikethrough"), "strikeout"},
     {_("Invert"), "invert"},
 }
