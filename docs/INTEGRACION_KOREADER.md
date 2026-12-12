@@ -56,3 +56,6 @@ que `tests/correr.sh` sigue verde.
   ningún método, y se abren desde nuestro panel, no desde el `TouchMenu`.
 - **Tanda 4 (hecha):** búsqueda (resultados e ir a resultado), menú de subrayado y ficha de diccionario/Wikipedia
   con `skin` en el núcleo. Verificado en la Boox (APK 1081): búsqueda, lista de resultados y barra de navegación.
+- **Tanda 5 (hecha, con ajuste):** botones laterales con `Input.key_filter` (núcleo; verificado en APK 1083: volumen
+  abajo/arriba pasa y vuelve de página). El refresco de Boox (`biblioteca_boox.lua`) se queda en el plugin: envuelve
+  tres métodos del framebuffer de Android, solo toca esa instancia y moverlo al núcleo no reduce riesgo.
