@@ -108,24 +108,35 @@ local function callStatic(method) return call(VIEW_UPDATE, method, "()V") end
 -- baja calidad: solo se usa con el teclado, nunca al leer ni con portadas. `applyTransientUpdate`
 -- afecta a toda la app hasta `clearTransientUpdate`, así que se lleva la cuenta de cuántos
 -- teclados hay abiertos y solo se cambia al pasar de 0 a 1 y de 1 a 0.
-local typing = 0
+local typing, applied = 0, false
 local function typingMode()
     return backend.constant(VIEW_UPDATE, "UI_DU_MODE") or 1 -- 1 es el valor de Onyx; por si no se pudiera leer
 end
+
+--- ¿Está permitido el modo rápido? (ajuste del usuario). main.lua lo sustituye. Se consulta solo
+-- al abrirse el primer teclado: si luego se cambia el ajuste, ese teclado sigue como empezó.
+Boox.typingAllowed = function() return true end
 
 --- `true` al abrirse un teclado, `false` al cerrarse. Devuelve si el modo rápido está activo.
 function Boox.typing(visible)
     local before = typing
     typing = math.max(0, typing + (visible and 1 or -1))
     if before == 0 and typing == 1 then
-        backend.call(VIEW_UPDATE, "applyTransientUpdate", "(I)V", typingMode())
-    elseif before == 1 and typing == 0 then
+        if Boox.typingAllowed() then
+            backend.call(VIEW_UPDATE, "applyTransientUpdate", "(I)V", typingMode())
+            applied = true
+        end
+    elseif before == 1 and typing == 0 and applied then
         backend.call(VIEW_UPDATE, "clearTransientUpdate", "(Z)V", true)
+        applied = false
     end
-    return typing > 0
+    return applied
 end
 
-function Boox.typingActive() return typing > 0 end
+function Boox.typingActive() return applied end
+
+--- Solo para pruebas: vuelve al estado inicial (ningún teclado abierto, modo sin aplicar).
+function Boox._reset() typing, applied = 0, false end
 
 --- Limpia la pantalla entera (refresco completo de Boox). Devuelve true si se pudo.
 function Boox.clean()

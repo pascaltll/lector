@@ -73,6 +73,9 @@ local function koreaderRows(self)
             and "Capítulo, hora, página y progreso; al tocarla, el panel" or "La original de KOReader", function() self:toggle("own_footer", true, "Se aplica al abrir el próximo libro") end },
         { "Avisos y menús de KOReader", self.store:get("restyle_koreader", true)
             and "Con el estilo de Biblioteca" or "Los originales de KOReader", function() self:toggle("restyle_koreader", true) end },
+        { "Teclado rápido", self.store:get("fast_typing", true)
+            and "Al escribir, la pantalla responde antes (blanco y negro); al terminar se limpia"
+            or "Con la calidad normal de la pantalla", function() self:toggle("fast_typing", true) end },
         { "Explorador de archivos", "El de KOReader, para abrir cualquier archivo. Vuelve con «Biblioteca» en su menú",
             function() self.plugin:showExplorer() end },
     }

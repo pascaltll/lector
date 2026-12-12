@@ -18,7 +18,7 @@ local function sustituto(consts)
     end
     Boox._backend.constant = function(_, nombre) return consts and consts[nombre] end
 end
-local function vaciar() while Boox.typingActive() do Boox.typing(false) end end
+local function vaciar() Boox.typingAllowed = function() return true end; Boox._reset() end
 
 -- 1. Un teclado: al abrir se aplica DU; al cerrar se quita.
 sustituto(); vaciar(); llamadas = {}
@@ -44,6 +44,20 @@ check(#llamadas == 0 and not Boox.typingActive(), "cerrar de más no hace nada")
 Boox.typing(true)
 check(#llamadas == 1 and Boox.typingActive(), "tras cerrar de más, abrir funciona")
 Boox.typing(false)
+
+-- 3b. Con el ajuste apagado no se toca el modo, ni al abrir ni al cerrar; apagarlo con un teclado
+-- abierto no impide quitar el modo que sí se aplicó.
+sustituto(); vaciar(); llamadas = {}
+Boox.typingAllowed = function() return false end
+check(Boox.typing(true) == false, "apagado: abrir no activa")
+Boox.typing(false)
+check(#llamadas == 0, "apagado: no hay llamadas")
+Boox.typingAllowed = function() return true end
+Boox.typing(true)
+Boox.typingAllowed = function() return false end
+Boox.typing(false)
+check(#llamadas == 2 and llamadas[2].metodo == "clearTransientUpdate", "apagarlo con el teclado abierto igual quita el modo")
+Boox.typingAllowed = function() return true end
 
 -- 4. El valor del modo sale del sistema si se puede leer, y si no, 1 (UI_DU_MODE de Onyx).
 sustituto({ UI_DU_MODE = 7 }); vaciar(); llamadas = {}
