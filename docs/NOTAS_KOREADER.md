@@ -1,7 +1,11 @@
 # KOReader: cómo funciona y cómo hacer plugins
 
-Notas sacadas del código fuente de KOReader v2026.07.1 (clonado en `~/Android/koreader/src`)
-y de la instalación real en la Boox Go Color 7.
+Notas sacadas del código fuente de KOReader v2026.07.1 y de la instalación real en la Boox Go Color 7.
+
+> **`core/` es nuestro.** Es una copia de KOReader recortada: se quitaron el código de otros aparatos,
+> las pruebas, la documentación, los teclados de otros idiomas y casi todos los plugins (ver
+> «Plugins que quedan»). No se actualiza sola desde KOReader: si queremos algo de una versión nueva,
+> se compara a mano y se trae. Las pruebas propias están en `tests/` (`tests/correr.sh`).
 
 ## Arquitectura
 
@@ -20,8 +24,8 @@ y de la instalación real en la Boox Go Color 7.
 | Ruta | Qué es |
 |---|---|
 | `settings.reader.lua` | Ajustes globales (`G_reader_settings`). Tabla Lua plana. |
-| `settings/*.lua` | Ajustes de cada plugin (`opds.lua`, `wallabag.lua`…). |
-| `settings/statistics.sqlite3`, `vocabulary_builder.sqlite3` | Bases de datos de plugins. |
+| `settings/*.lua` | Ajustes de cada plugin. |
+| `settings/statistics.sqlite3` | Estadísticas de lectura (plugin `statistics`). |
 | `history.lua` | Libros abiertos recientemente. |
 | `defaults.custom.lua` | Sobrescribe valores de `defaults.lua`. |
 | `settings/directory_defaults.lua` | Ajustes por carpeta (p. ej. letra más grande en /Books/x). |
@@ -29,9 +33,7 @@ y de la instalación real en la Boox Go Color 7.
 | `styletweaks/` | CSS extra para los libros. |
 | `<libro>.sdr/metadata.epub.lua` | Progreso, subrayados y ajustes de ese libro (junto al libro, `document_metadata_folder = "doc"`). |
 
-Tu configuración actual: idioma `es`, empieza en Favoritos, footer con batería/hora/tiempo restante,
-6 catálogos OPDS (Gutenberg, Standard Ebooks, ManyBooks, Internet Archive, textos.info, Gallica),
-Wallabag y un servidor de Cloud Storage configurados, estadísticas activadas.
+Los ajustes propios de Biblioteca (nube, catálogos OPDS, progreso, papelera) los guarda el plugin en su propio almacén (`biblioteca_store`), no en `settings.reader.lua`.
 
 ## Anatomía de un plugin
 
@@ -121,7 +123,7 @@ self.ui.doc_settings                           -- ajustes del libro abierto
   y, al terminar, `socketutil:reset_timeout()`.
 - JSON: `require("json").decode(texto, JSON.decode.simple)` o `require("rapidjson")`.
 - Para trabajos largos sin congelar la interfaz: `Trapper:dismissableRunInSubprocess(fn)`
-  (ver el plugin OPDS, que lo usa en las sincronizaciones).
+  (Biblioteca usa `biblioteca_jobs`, que lanza un proceso aparte y devuelve el resultado).
 
 ### Abrir un libro
 
@@ -136,16 +138,13 @@ else self.ui:openFile(path) end                        -- desde el FileManager
 `util.urlEncode`, `util.trim`, `require("ffi/util").template("Hola %1", x)` (traducciones con variables),
 `lfs.attributes(path, "mode")` (¿existe?), `logger.dbg/info/warn` (salen en `adb logcat`).
 
-## Plugins incluidos (v2026.07.1)
+## Plugins que quedan
 
-archiveviewer, autodim, autostandby, autosuspend, autoturn, autowarmth, batterystat,
-bookshortcuts, calibre, cloudstorage, coverbrowser, coverimage, docsettingtweak, exporter,
-externalkeyboard, gestures, hello (ejemplo), hotkeys, httpinspector, japanese, keepalive,
-kosync, movetoarchive, newsdownloader, opds, perceptionexpander, profiles, qrclipboard,
-readtimer, SSH, statistics, systemstat, terminal, texteditor, timesync, vocabbuilder, wallabag.
-
-Buenos ejemplos para aprender: `hello` (mínimo), `opds` (red, listas, descargas),
-`wallabag` (API REST + ajustes), `statistics` (SQLite, eventos de lectura).
+`biblioteca` (el nuestro), `statistics` (lo usa Biblioteca), `gestures`, `hotkeys`, `keepalive`,
+`autosuspend`, `autostandby` y `autowarmth`. El resto de los de KOReader se quitó (OPDS, Wallabag, nube,
+exportar, vocabulario, editor de texto, perfiles, etc.): el catálogo OPDS y la nube son de Biblioteca
+(`biblioteca_opds`, `biblioteca_cloud`). Para aprender cómo se hace un plugin, lo más cercano es
+`statistics` (SQLite, eventos de lectura) y el propio `biblioteca.koplugin`.
 
 ## Particularidades de la Boox (Onyx)
 
@@ -160,5 +159,7 @@ Buenos ejemplos para aprender: `hello` (mínimo), `opds` (red, listas, descargas
 ## Flujo de desarrollo
 
 1. Editar `core/plugins/biblioteca.koplugin/*.lua`.
-2. `./koplugin.sh` (comprueba la sintaxis con luajit, copia y reinicia KOReader).
-3. Errores: `adb logcat | grep -iE "KOReader|lua"`.
+2. `tests/correr.sh` (módulos, OPDS y sincronización, sin red).
+3. `app/compilar.sh dev`, `./boox.sh` y `app/instalar.sh dev` para probar en la Boox (o `./koplugin.sh` para
+   copiar solo el plugin sin recompilar).
+4. Errores: `adb logcat | grep -iE "KOReader|lua"`.
