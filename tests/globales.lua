@@ -4,7 +4,7 @@
 local root = os.getenv("BOOX_RAIZ") or "."
 local dir = root .. "/core/plugins/biblioteca.koplugin"
 local OK = {}
-for name in ([[require ipairs pairs type tostring tonumber pcall xpcall error assert select next unpack rawget rawset
+for name in ([[require ipairs pairs type tostring tonumber pcall xpcall loadfile setfenv error assert select next unpack rawget rawset
     rawequal setmetatable getmetatable math table string os io package coroutine debug utf8 bit loadstring load
     dofile print collectgarbage _G jit arg G_reader_settings G_defaults]]):gmatch("%S+") do OK[name] = true end
 
