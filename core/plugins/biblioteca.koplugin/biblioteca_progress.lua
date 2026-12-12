@@ -39,8 +39,9 @@ function Progress.decide(state, mine, theirs, device_id)
 end
 
 --- Aplica la decisión a cada libro de la sección. Modifica `entry` (la ficha del catálogo).
+-- `skew`: segundos que se adelanta el servidor respecto de esta Boox (ver Dav.skew).
 -- Devuelve { updates = {clave = estado}, offers = {ruta = oferta}, checked = {rutas}, published = n }.
-function Progress.run(prog, books, catalog_books, section, device)
+function Progress.run(prog, books, catalog_books, section, device, skew)
     local out = { updates = {}, offers = {}, checked = {}, published = 0 }
     local state = prog.state or {}
     for _, b in ipairs(books) do
@@ -48,6 +49,7 @@ function Progress.run(prog, books, catalog_books, section, device)
         local entry = catalog_books[b.name]
         if entry then
             local at = tonumber(b.meta.read_at) or 0
+            if at > 0 then at = at + (skew or 0) end -- a la hora del servidor, que es la de todos
             local mine = at > 0 and { progress = b.meta.progress or 0, at = at } or nil
             local theirs = tonumber(entry.read_at) and { progress = entry.progress or 0, at = entry.read_at, by = entry.read_by } or nil
             local action = Progress.decide(state[key], mine, theirs, prog.device_id)

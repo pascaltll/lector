@@ -142,11 +142,11 @@ local function url(conf) return require("biblioteca_cloud_dav").joinUrl(conf.url
 function Catalog.read(conf)
     local Dav = require("biblioteca_cloud_dav")
     local code, headers, body = Dav.dav(conf, "GET", url(conf))
-    if code == 404 then return { data = {}, found = false } end
+    if code == 404 then return { data = {}, found = false, date = headers and headers.date } end
     if not Dav.ok(code) then error("no se pudo leer el catálogo (" .. code .. ")", 0) end
     local ok, data = pcall(require("rapidjson").decode, body)
     if not ok or type(data) ~= "table" then error("el catálogo de la nube no se puede leer; no se toca", 0) end
-    return { data = data, etag = headers and headers.etag, found = true }
+    return { data = data, etag = headers and headers.etag, found = true, date = headers and headers.date }
 end
 
 --- Escribe `ours` (que salió de `base`). Si otro escribió en medio, fusiona y reintenta.

@@ -120,4 +120,33 @@ end
 -- PDF que cambiaron en la laptop (p. ej. tras reconocer su texto): se reemplaza el
 -- de aquí. Los subrayados de KOReader viven aparte y no se tocan.
 
-return { joinUrl = joinUrl, dav = dav, ok = ok, locate = locate, mkcol = mkcol, list = list, put = put, get = get }
+--- La hora (UTC, en segundos) que dice la cabecera `Date` de una respuesta HTTP, o nil.
+-- "Sat, 12 Dec 2026 04:10:58 GMT"
+local MONTHS = { Jan = 1, Feb = 2, Mar = 3, Apr = 4, May = 5, Jun = 6, Jul = 7, Aug = 8, Sep = 9, Oct = 10, Nov = 11, Dec = 12 }
+local function parseDate(text)
+    if type(text) ~= "string" then return nil end
+    local d, mon, y, h, mi, s = text:match("(%d+) (%a+) (%d+) (%d+):(%d+):(%d+)")
+    local m = MONTHS[mon or ""]
+    if not m then return nil end
+    d, y, h, mi, s = tonumber(d), tonumber(y), tonumber(h), tonumber(mi), tonumber(s)
+    -- días desde 1970 (calendario gregoriano), sin depender de la zona horaria del equipo
+    local yy = m <= 2 and y - 1 or y
+    local era = math.floor(yy / 400)
+    local yoe = yy - era * 400
+    local doy = math.floor((153 * (m + (m > 2 and -3 or 9)) + 2) / 5) + d - 1
+    local doe = yoe * 365 + math.floor(yoe / 4) - math.floor(yoe / 100) + doy
+    return (era * 146097 + doe - 719468) * 86400 + h * 3600 + mi * 60 + s
+end
+
+--- Cuánto se adelanta (+) o atrasa (−) el servidor respecto de esta Boox, en segundos.
+-- Las horas que se comparan entre equipos (progreso, páginas) se corrigen con esto: una Boox
+-- sin red o con la pila agotada puede tener la hora muy mal. Por debajo de `tolerance` se
+-- ignora (la cabecera solo tiene segundos y la respuesta tarda).
+local function skew(date_header, now, tolerance)
+    local server = parseDate(date_header)
+    if not server then return 0 end
+    local diff = server - (now or os.time())
+    return math.abs(diff) > (tolerance or 120) and diff or 0
+end
+
+return { parseDate = parseDate, skew = skew, joinUrl = joinUrl, dav = dav, ok = ok, locate = locate, mkcol = mkcol, list = list, put = put, get = get }

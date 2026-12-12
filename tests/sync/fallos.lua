@@ -116,6 +116,39 @@ return function(E)
     local okk, r3 = syncRm(G, conf2)
     check(okk and exists(G .. "/tt.epub"), "la Boox que borró también lo recupera")
 
+    print("7. una Boox con la hora mal: las horas que se comparan se llevan a la del servidor")
+    local Dav = require("biblioteca_cloud_dav")
+    check(Dav.parseDate("Thu, 01 Jan 1970 00:00:00 GMT") == 0, "parseDate: el origen")
+    local want = tonumber(sh("date -u -d '2026-12-12 04:10:58' +%s"))
+    check(Dav.parseDate("Sat, 12 Dec 2026 04:10:58 GMT") == want, "parseDate: una fecha real")
+    check(Dav.parseDate("Mon, 29 Feb 2016 23:59:59 GMT") == tonumber(sh("date -u -d '2016-02-29 23:59:59' +%s")), "parseDate: año bisiesto")
+    check(Dav.skew(nil) == 0 and Dav.skew("basura") == 0, "sin cabecera Date no se corrige nada")
+    check(Dav.skew("Sat, 12 Dec 2026 04:10:58 GMT", want - 30) == 0, "30 s de diferencia se ignoran")
+    check(Dav.skew("Sat, 12 Dec 2026 04:10:58 GMT", want - 3600) == 3600, "una Boox 1 h atrasada: +3600")
+    os.execute("rm -rf '" .. srv .. "/dav'")
+    local Z = dev("Z", { "libro.epub" })
+    local function skewedSync(offset)
+        intercept(function(r)
+            if r.method == "GET" and r.url:match("biblioteca%.json$") then
+                local a = { real(r) }
+                local t = os.time() + offset
+                a[3] = a[3] or {}; a[3].date = os.date("!%a, %d %b %Y %H:%M:%S GMT", t)
+                return a
+            end
+        end)
+        local now = os.time()
+        local books = { { name = "libro.epub", path = Z .. "/libro.epub", meta = { title = "x", progress = 0.5, status = "reading", read_at = now } } }
+        local okk, r = pcall(Cloud.sync, conf, Z, books, "Boox", "libros", nil, nil, { state = {}, device_id = "Z" })
+        restore()
+        return okk, r, now
+    end
+    local okk, _, now = skewedSync(-7200) -- el servidor va 2 h por detrás de esta Boox
+    check(okk and math.abs(catalog().books["libro.epub"].read_at - (now - 7200)) <= 5, "la hora de lectura se publica a la del servidor (−2 h)")
+    os.execute("rm -rf '" .. srv .. "/dav'")
+    dev("Z", { "libro.epub" })
+    okk, _, now = skewedSync(0)
+    check(okk and catalog().books["libro.epub"].read_at == now, "sin desfase, la hora no se toca")
+
     print(fails == 0 and "TODO BIEN" or ("FALLAN " .. fails))
     if fails > 0 then os.exit(1) end
 end

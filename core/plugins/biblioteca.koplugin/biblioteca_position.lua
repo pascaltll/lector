@@ -25,7 +25,7 @@ function Position.decide(state, boox, laptop)
 end
 
 --- Aplica la decisión a cada PDF. Modifica `catalog.positions`.
-function Position.run(catalog, laptop, section, local_books)
+function Position.run(catalog, laptop, section, local_books, skew)
     local DocSettings = require("docsettings")
     local DataStorage = require("datastorage")
     local lfs = require("libs/libkoreader-lfs")
@@ -43,7 +43,7 @@ function Position.run(catalog, laptop, section, local_books)
                 local ds = DocSettings:open(b.path)
                 local page = ds:readSetting("last_page")
                 pages = ds:readSetting("doc_pages")
-                if page then boox = { page = page, time = lfs.attributes(sidecar, "modification") or 0 } end
+                if page then boox = { page = page, time = (lfs.attributes(sidecar, "modification") or 0) + (skew or 0) } end
             end
             local other = type(laptop[key]) == "table" and laptop[key] or nil
             local state = states[key]

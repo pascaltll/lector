@@ -160,11 +160,11 @@ end
 
 --- Lo que solo existe con la laptop vinculada: PDF reconocidos, página donde te quedaste,
 -- subrayados y la lista «Por leer».
-local function laptopSteps(ctx, catalog, root, section, local_books, queue)
+local function laptopSteps(ctx, catalog, root, section, local_books, queue, skew)
     local conf, result = ctx.conf, ctx.result
     local function fromLaptop(name) return readJson(conf, name) end
     result.updated = replaceChanged(conf, root, catalog, fromLaptop("versiones.json"), section, local_books, result.down)
-    result.positions = Position.run(catalog, fromLaptop("laptop.json"), section, local_books)
+    result.positions = Position.run(catalog, fromLaptop("laptop.json"), section, local_books, skew)
     Neo.run(local_books) -- antes: así se envían con los demás
     result.marks = Marks.run(catalog, fromLaptop("marcas.json"), fromLaptop("borrados.json"), section, local_books)
     result.annotations = Annotations.run(catalog, section, local_books)
@@ -196,11 +196,12 @@ function Cloud.sync(conf, dir, local_books, device, section, queue, rm, prog)
     local read = Catalog.read(conf)
     local catalog = read.found and read.data or { version = 1 }
     local before = Catalog.copy(catalog)
+    local skew = Dav.skew(read.date)
     local field = section == "libros" and "books" or "study"
     if type(catalog[field]) ~= "table" then catalog[field] = {} end
 
     local ctx = { conf = conf, books = catalog[field], remote = listRemote(conf, base, section),
-        result = { up = {}, down = {}, failed = {} } }
+        result = { up = {}, down = {}, failed = {}, skew = skew } }
     ctx.url = function(rel)
         local parts = {}
         for seg in rel:gmatch("[^/]+") do parts[#parts + 1] = Http.enc(seg) end
@@ -219,10 +220,10 @@ function Cloud.sync(conf, dir, local_books, device, section, queue, rm, prog)
         here[b.name] = true
         if not ctx.gone[b.name] then alive[#alive + 1] = b end
     end
-    ctx.result.progress = Progress.run(prog or { state = {} }, alive, ctx.books, section, device)
+    ctx.result.progress = Progress.run(prog or { state = {} }, alive, ctx.books, section, device, skew)
     downloadRemote(ctx, dir, here)
 
-    if conf.lector_id then laptopSteps(ctx, catalog, root, section, local_books, queue) end
+    if conf.lector_id then laptopSteps(ctx, catalog, root, section, local_books, queue, skew) end
 
     catalog.updated = os.time()
     catalog.updated_by = device

@@ -136,3 +136,4 @@ Compatibilidad: el formato nuevo debe leer el catálogo viejo (`version = 1`) y 
 - **Una sección no tira a la otra:** `estudio` y `libros` devuelven su resultado por separado.
 - **Lápida que revive:** si en la laptop borras un libro con lápida de la Boox y luego lo vuelves a poner, la laptop escribe `altas.json` (`{clave: {tomb_at}}`, con la hora de **esa** lápida); si coincide con la del catálogo, la Boox la quita y baja el libro (`Removed.revive`).
 - Pruebas: `tests/sync/fallos.lua`.
+- **Relojes:** la Boox estima cuánto se adelanta o atrasa el servidor con su cabecera `Date` (se ignora por debajo de 2 min) y publica las horas de lectura y de página ya corregidas (`Dav.skew`). Así una Boox con la hora mal ni gana ni pierde siempre los empates. Las horas de «Por leer» siguen sin corregirse.
