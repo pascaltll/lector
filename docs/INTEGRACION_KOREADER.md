@@ -54,3 +54,5 @@ que `tests/correr.sh` sigue verde.
 - **Tanda 3 (hecha, con ajuste):** barra de estado con `ReaderFooter.skin` (núcleo). El menú completo y los
   ajustes de página **no necesitan cambio en el núcleo**: ya leen las tablas de KOReader sin parchear
   ningún método, y se abren desde nuestro panel, no desde el `TouchMenu`.
+- **Tanda 4 (hecha):** búsqueda (resultados e ir a resultado), menú de subrayado y ficha de diccionario/Wikipedia
+  con `skin` en el núcleo. Verificado en la Boox (APK 1081): búsqueda, lista de resultados y barra de navegación.
