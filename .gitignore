@@ -16,3 +16,4 @@ local.properties
 .env
 dist/
 core/plugins/biblioteca.koplugin/biblioteca_version.lua
+tests/historial/informe.html

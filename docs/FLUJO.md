@@ -37,6 +37,8 @@ git checkout dev && git merge main
 La Boox avisa de la versión nueva una vez al día, o al tocar **Ajustes → La app →
 Actualizaciones**. Solo necesita Internet.
 
+Antes de publicar: `tests/informe.sh --completo` (ver [PRUEBAS.md](PRUEBAS.md)).
+
 ## Si la Boox "congela" la app
 
 Onyx congela apps recién instaladas o cerradas a la fuerza (un copo de nieve en su

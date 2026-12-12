@@ -138,6 +138,8 @@ Compatibilidad: el formato nuevo debe leer el catálogo viejo (`version = 1`) y 
 - Pruebas: `tests/sync/fallos.lua`.
 - **Relojes:** la Boox estima cuánto se adelanta o atrasa el servidor con su cabecera `Date` (se ignora por debajo de 2 min) y publica las horas de lectura y de página ya corregidas (`Dav.skew`). Así una Boox con la hora mal ni gana ni pierde siempre los empates. Las horas de «Por leer» siguen sin corregirse.
 
+> Panorama de todas las pruebas y métricas por versión: [PRUEBAS.md](PRUEBAS.md).
+
 ## Simulación (pruebas de todo el sistema)
 
 `tests/sync/simulacion.lua` ejecuta el código REAL de sincronización (Cloud, Catalog, Removed, Progress, Marks,

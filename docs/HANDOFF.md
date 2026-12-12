@@ -116,6 +116,7 @@ Pendiente, de más a menos importante:
 |---|---|
 | [MANUAL.md](MANUAL.md) | Uso de la app |
 | [FLUJO.md](FLUJO.md) | Ramas, publicar, órdenes |
+| [PRUEBAS.md](PRUEBAS.md) | Todas las pruebas, métricas por versión e informe (`tests/informe.sh`) |
 | [SYNC.md](SYNC.md) | Diseño de la sincronización (las secciones «Estado» y «cerrado» son lo vigente) |
 | [OPDS.md](OPDS.md) | Catálogos y cómics |
 | [NOTAS_KOREADER.md](NOTAS_KOREADER.md) | Cómo funciona KOReader por dentro y cómo hacer plugins |

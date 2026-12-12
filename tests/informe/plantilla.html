@@ -1,0 +1,100 @@
+<!doctype html><html lang=es><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Informe de calidad · Lector</title>
+<style>
+:root{--bg:#111;--panel:#1b1b1b;--fg:#eee;--mut:#9a9a9a;--ok:#3a3;--bad:#d33;--warn:#d90;--sel:#2c3350;--line:#8884}
+@media (prefers-color-scheme:light){:root{--bg:#f3f3f3;--panel:#fff;--fg:#222;--mut:#666;--sel:#dde3ff}}
+*{box-sizing:border-box}body{font:15px/1.45 system-ui;margin:0;background:var(--bg);color:var(--fg)}
+header{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:14px;align-items:baseline}
+h1{margin:0;font-size:20px}h2{font-size:17px;margin:0 0 8px}h3{font-size:15px;margin:14px 0 6px}
+.pill{padding:3px 11px;border-radius:12px;font-weight:600;color:#fff}.pill.ok{background:var(--ok)}.pill.bad{background:var(--bad)}.pill.warn{background:var(--warn)}
+.mut{color:var(--mut);font-size:13px}
+nav{display:flex;flex-wrap:wrap;gap:4px;padding:8px 20px;border-bottom:1px solid var(--line)}
+nav button{background:none;color:var(--fg);border:0;padding:7px 14px;border-radius:6px;cursor:pointer;font:inherit}nav button.on{background:var(--sel);font-weight:600}
+main{padding:18px 20px;max-width:1400px;margin:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.card{background:var(--panel);border-radius:8px;padding:12px 14px;border-left:4px solid var(--ok)}.card.bad{border-color:var(--bad)}.card.warn{border-color:var(--warn)}
+.big{font-size:26px;font-weight:700}.unit{font-size:12px;color:var(--mut)}.lbl{font-size:13px;margin-top:2px}
+.delta{font-size:12px;font-weight:600}.delta.good{color:var(--ok)}.delta.worse{color:var(--bad)}.delta.same{color:var(--mut)}
+table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:8px;overflow:hidden}th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line);font-size:14px}th{font-size:12px;color:var(--mut);text-transform:uppercase}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.row{padding:5px 8px;border-left:4px solid var(--ok);margin:3px 0;cursor:pointer;display:flex;justify-content:space-between;gap:10px;background:var(--panel)}.row.bad{border-color:var(--bad)}.row:hover,.row.sel{background:var(--sel)}.row small{color:var(--mut);white-space:nowrap}
+.grid{display:flex;flex-wrap:wrap;gap:3px;margin:8px 0}.cell{width:14px;height:14px;border-radius:3px;cursor:pointer;background:var(--ok)}.cell.bad{background:var(--bad)}.cell.sel{outline:2px solid var(--fg)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}@media (max-width:900px){.two{grid-template-columns:1fr}}
+section.box{background:var(--panel);padding:12px 14px;border-radius:8px}
+#log,#trace{background:#0003;padding:8px;max-height:280px;overflow:auto;font:13px monospace;border-radius:6px}#log div.now{background:var(--sel)}#log div.done{color:var(--mut)}
+button.b,input,select{background:var(--panel);color:var(--fg);border:1px solid var(--line);padding:5px 10px;border-radius:5px;font:inherit;cursor:pointer}.bar{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center}
+ul.p{margin:6px 0;padding-left:20px;color:#f88;font-size:13px}
+svg.spark{width:120px;height:26px;display:block;margin-top:6px}
+code{background:#0004;padding:1px 5px;border-radius:4px}.guide p,.guide li{max-width:900px}
+</style>
+<header><h1>Informe de calidad · Lector</h1><span id=top></span><span class=mut id=meta></span></header>
+<nav id=nav></nav><main id=main></main>
+<script>
+/*DATOS*/
+const $=(s,r=document)=>r.querySelector(s);const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const cur=DATA.current,hist=DATA.history,sim=DATA.sim;
+const prev=(()=>{const i=hist.findIndex(h=>h.meta.date===cur.meta.date);return i>0?hist[i-1]:null})();
+const fmt=v=>typeof v==='number'?(Math.abs(v)>=1000?v.toLocaleString('es'):String(v)):v;
+function metricIn(run,group,id){const g=(run&&run.metrics&&run.metrics[group])||[];return g.find(m=>m.id===id)}
+function delta(m,group){if(!prev)return '<span class="delta same">primera medición</span>';const p=metricIn(prev,group,m.id);if(!p)return '<span class="delta same">nueva</span>';
+const d=m.value-p.value;if(d===0)return '<span class="delta same">= igual que '+esc(prev.meta.version)+'</span>';
+const better=m.lower?d<0:d>0;const pct=p.value?Math.round(d/p.value*100):0;
+return '<span class="delta '+(better?'good':'worse')+'">'+(d>0?'+':'')+fmt(Math.round(d*100)/100)+' ('+(pct>0?'+':'')+pct+' %) vs '+esc(prev.meta.version)+'</span>'}
+function spark(group,id){const pts=hist.map(h=>{const m=metricIn(h,group,id);return m?m.value:null}).filter(v=>v!==null);if(pts.length<2)return '';
+const mn=Math.min(...pts),mx=Math.max(...pts),w=120,h=26;const y=v=>mx===mn?h/2:h-3-(v-mn)/(mx-mn)*(h-6);
+const d=pts.map((v,i)=>(i?'L':'M')+(i/(pts.length-1)*(w-6)+3).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
+return '<svg class=spark viewBox="0 0 '+w+' '+h+'"><path d="'+d+'" fill=none stroke=currentColor stroke-width=1.6 opacity=.7 /></svg>'}
+function cards(group){const g=cur.metrics[group]||[];if(!g.length)return '<p class=mut>Sin datos en esta medición.</p>';
+return '<div class=cards>'+g.map(m=>'<div class=card><div class=big>'+fmt(m.value)+' <span class=unit>'+esc(m.unit)+'</span></div><div class=lbl>'+esc(m.label)+'</div>'+delta(m,group)+spark(group,m.id)+'</div>').join('')+'</div>'}
+const bad=cur.suites.filter(s=>!s.passed).length+(cur.simulation.passed?0:1)+((cur.mutants&&cur.mutants.survivors.length)?1:0);
+$('#top').innerHTML='<span class="pill '+(cur.summary.passed?'ok':'bad')+'">'+(cur.summary.passed?'todo bien':'hay fallos')+'</span>';
+$('#meta').textContent='versión '+cur.meta.version+' · '+cur.meta.commit+(cur.meta.dirty?' (con cambios sin guardar)':'')+' · rama '+cur.meta.branch+' · '+cur.meta.date.replace('T',' ')+' · modo '+cur.meta.mode;
+const TABS=[['resumen','Resumen'],['pruebas','Pruebas'],['sim','Simulación'],['rend','Rendimiento'],['usa','Usabilidad'],['cod','Código'],['disp','Dispositivo'],['hist','Versiones'],['guia','Cómo leerlo']];
+let tab='resumen';
+function nav(){$('#nav').innerHTML=TABS.map(t=>'<button class="'+(t[0]===tab?'on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>').join('')}
+function go(t){tab=t;nav();VIEWS[t]()}
+const out=h=>{$('#main').innerHTML=h};
+const VIEWS={
+resumen(){const s=cur.simulation,m=cur.mutants;const k=(t,v,u,ok)=>'<div class="card '+(ok===false?'bad':'')+'"><div class=big>'+v+' <span class=unit>'+u+'</span></div><div class=lbl>'+t+'</div></div>';
+out('<h2>Resumen de la versión '+esc(cur.meta.version)+'</h2><div class=cards>'+
+k('Comprobaciones que pasan',cur.summary.checks_ok+' / '+cur.summary.checks,'',cur.summary.checks_ok===cur.summary.checks)+
+k('Suites de pruebas',cur.suites.filter(x=>x.passed).length+' / '+cur.suites.length,'',cur.suites.every(x=>x.passed))+
+k('Escenarios de simulación',s.scenarios_ok+' / '+s.scenarios,'',s.scenarios_ok===s.scenarios)+
+k('Recorridos al azar',s.seeds_ok+' / '+s.seeds,'semillas',s.seeds_ok===s.seeds)+
+(m?k('Mutantes detectados',m.killed+' / '+m.total,'',!m.survivors.length):k('Mutantes','—','ejecuta --completo'))+
+k('Peticiones simuladas',fmt(s.requests),'')+'</div>'+
+'<h3>Rendimiento</h3>'+cards('rendimiento')+
+'<h3>Usabilidad</h3>'+cards('usabilidad'))},
+pruebas(){out('<h2>Suites de pruebas</h2><table><tr><th>Suite</th><th>Qué comprueba</th><th class=n>ok</th><th class=n>fallos</th><th class=n>s</th><th></th></tr>'+
+cur.suites.map(s=>'<tr><td>'+esc(s.label)+'</td><td class=mut>'+esc(s.what)+'</td><td class=n>'+s.ok+'</td><td class=n>'+s.bad+'</td><td class=n>'+s.seconds+'</td><td><span class="pill '+(s.passed?'ok':'bad')+'">'+(s.passed?'ok':'falla')+'</span></td></tr>').join('')+
+'<tr><td>Simulación</td><td class=mut>Ver la pestaña Simulación.</td><td class=n>'+(cur.simulation.scenarios_ok+cur.simulation.seeds_ok)+'</td><td class=n>'+((cur.simulation.scenarios-cur.simulation.scenarios_ok)+(cur.simulation.seeds-cur.simulation.seeds_ok))+'</td><td class=n>'+cur.simulation.seconds+'</td><td><span class="pill '+(cur.simulation.passed?'ok':'bad')+'">'+(cur.simulation.passed?'ok':'falla')+'</span></td></tr></table>'+
+(cur.mutants?'<h3>Pruebas de las pruebas (mutantes)</h3><p>'+cur.mutants.killed+' de '+cur.mutants.total+' roturas intencionales detectadas.'+(cur.mutants.survivors.length?'</p><ul class=p>'+cur.mutants.survivors.map(x=>'<li>SOBREVIVE: '+esc(x)+'</li>').join('')+'</ul>':' Ninguna sobrevive.</p>'):'<p class=mut>Los mutantes solo se miden con <code>tests/informe.sh --completo</code> (unos 8 minutos).</p>'))},
+sim(){const L=sim.filter(r=>!r.name.startsWith('semilla')),Z=sim.filter(r=>r.name.startsWith('semilla'));
+out('<div class=two><section class=box><h2>Escenarios ('+L.length+')</h2><div class=bar><input id=q placeholder="buscar…"><label><input type=checkbox id=ob> solo fallos</label></div><div id=esc></div></section>'+
+'<section class=box><h2>Recorridos al azar ('+Z.length+')</h2><div class=mut>Cada cuadro es una semilla; clic para reproducirla paso a paso.</div><div class=grid id=grid></div><h3 id=title>—</h3><div id=probs></div>'+
+'<div class=bar><button class=b id=prev>◀</button><button class=b id=next>siguiente ▶</button><button class=b id=auto>▶ reproducir</button><select id=speed><option value=700>lento</option><option value=350 selected>normal</option><option value=100>rápido</option></select></div>'+
+'<div id=log></div><h3>Últimas peticiones</h3><div id=trace></div></section></div>');
+let c=null,pos=0,timer=null;const byId=id=>sim[id];
+function rows(){const q=$('#q').value.toLowerCase(),ob=$('#ob').checked;$('#esc').innerHTML=L.filter(r=>(!ob||!r.ok)&&r.name.toLowerCase().includes(q)).map(r=>'<div class="row '+(r.ok?'':'bad')+(c===r?' sel':'')+'" data-i="'+sim.indexOf(r)+'"><span>'+esc(r.name)+'</span><small>'+(r.seconds||0).toFixed(2)+' s</small></div>').join('')||'<div class=mut>nada</div>'}
+function cells(){$('#grid').innerHTML=Z.map(r=>'<span class="cell '+(r.ok?'':'bad')+(c===r?' sel':'')+'" title="'+esc(r.name)+'" data-i="'+sim.indexOf(r)+'"></span>').join('')}
+function paint(){const l=c.log||[];$('#log').innerHTML=l.length?l.map((x,k)=>'<div id=l'+k+' class="'+(k<pos?'done':'')+(k==pos-1?' now':'')+'">'+(k+1)+'. '+esc(x)+'</div>').join(''):'<span class=mut>(los escenarios con nombre no tienen lista de acciones: están en tests/sync/sim/escenarios.lua)</span>';const n=document.getElementById('l'+(pos-1));if(n)n.scrollIntoView({block:'nearest'})}
+function show(i){c=sim[i];pos=0;clearInterval(timer);$('#title').textContent=c.name+(c.ok?'  ✔':'  ✘');$('#probs').innerHTML=c.problems&&c.problems.length?'<ul class=p>'+c.problems.map(p=>'<li>'+esc(p)+'</li>').join('')+'</ul>':'<span class=mut>sin problemas · '+(c.requests||0)+' peticiones · '+(c.seconds||0).toFixed(2)+' s</span>';$('#trace').innerHTML=(c.trace||[]).map(esc).join('<br>')||'<span class=mut>—</span>';rows();cells();paint()}
+const step=d=>{if(c&&c.log){pos=Math.max(0,Math.min(c.log.length,pos+d));paint()}};
+$('#main').onclick=e=>{const t=e.target.closest('[data-i]');if(t)show(+t.dataset.i)};
+$('#next').onclick=()=>step(1);$('#prev').onclick=()=>step(-1);$('#auto').onclick=()=>{clearInterval(timer);timer=setInterval(()=>{if(!c||pos>=c.log.length)return clearInterval(timer);step(1)},+$('#speed').value)};
+$('#q').oninput=rows;$('#ob').onchange=rows;const first=sim.find(r=>!r.ok)||Z[0]||L[0];rows();cells();if(first)show(sim.indexOf(first))},
+rend(){out('<h2>Rendimiento (simulado)</h2><p class=mut>Las <b>peticiones</b> y los <b>bytes</b> son exactos y comparables entre versiones; los milisegundos de CPU dependen de la máquina y solo orientan.</p>'+cards('rendimiento'))},
+usa(){out('<h2>Usabilidad (revisión automática del código)</h2><p class=mut>No sustituye probar con una persona: revisa mensajes de error, textos largos y estilo.</p>'+cards('usabilidad')+
+'<h3>Hallazgos ('+cur.findings.length+')</h3>'+(cur.findings.length?'<table><tr><th>Tipo</th><th>Archivo</th><th class=n>Línea</th><th>Texto</th></tr>'+cur.findings.map(f=>'<tr><td>'+esc(f.kind)+'</td><td>'+esc(f.file)+'</td><td class=n>'+f.line+'</td><td>'+esc(f.text)+'</td></tr>').join('')+'</table>':'<p class=mut>Ninguno.</p>'))},
+cod(){out('<h2>Código</h2>'+cards('codigo')+'<h3>Archivos más grandes del plugin</h3><table><tr><th>Archivo</th><th class=n>Líneas</th></tr>'+cur.biggest.map(b=>'<tr><td>'+esc(b[0])+'</td><td class=n>'+b[1]+'</td></tr>').join('')+'</table>')},
+disp(){out('<h2>Dispositivo'+(cur.device?' · '+esc(cur.device):'')+'</h2>'+(cur.metrics.dispositivo.length?cards('dispositivo'):'<p class=mut>Esta medición no incluyó la Boox. Conéctala por adb y ejecuta <code>tests/informe.sh --dispositivo</code> (mide arranque en frío y memoria de la app instalada).</p>'))},
+hist(){const ids=[];['rendimiento','usabilidad','codigo','dispositivo'].forEach(g=>{(cur.metrics[g]||[]).forEach(m=>ids.push([g,m]))});
+const rows=hist.slice().reverse();out('<h2>Versiones medidas ('+hist.length+')</h2><table><tr><th>Versión</th><th>Fecha</th><th>Estado</th><th class=n>Comprobaciones</th><th class=n>Escenarios</th><th class=n>Semillas</th><th class=n>Mutantes</th></tr>'+
+rows.map(h=>'<tr><td>'+esc(h.meta.version)+' <span class=mut>'+esc(h.meta.commit)+(h.meta.dirty?' *':'')+'</span></td><td class=mut>'+h.meta.date.replace('T',' ')+'</td><td><span class="pill '+(h.summary.passed?'ok':'bad')+'">'+(h.summary.passed?'ok':'falla')+'</span></td><td class=n>'+h.summary.checks_ok+' / '+h.summary.checks+'</td><td class=n>'+h.simulation.scenarios_ok+' / '+h.simulation.scenarios+'</td><td class=n>'+h.simulation.seeds_ok+' / '+h.simulation.seeds+'</td><td class=n>'+(h.mutants?h.mutants.killed+' / '+h.mutants.total:'—')+'</td></tr>').join('')+'</table>'+
+'<h3>Métricas por versión</h3><table><tr><th>Métrica</th>'+rows.map(h=>'<th class=n>'+esc(h.meta.version)+'<br><span class=mut>'+esc(h.meta.commit)+'</span></th>').join('')+'</tr>'+
+ids.map(([g,m])=>'<tr><td>'+esc(m.label)+' <span class=mut>'+esc(m.unit)+'</span></td>'+rows.map(h=>{const x=metricIn(h,g,m.id);return '<td class=n>'+(x?fmt(x.value):'—')+'</td>'}).join('')+'</tr>').join('')+'</table>')},
+guia(){out('<div class=guide><h2>Cómo leer este informe</h2><p>Cada vez que ejecutas <code>tests/informe.sh</code> se corren todas las pruebas, se miden las métricas y el resultado se guarda en <code>tests/historial/&lt;versión&gt;-&lt;commit&gt;.json</code>. Esos archivos se guardan en git: así cada versión conserva sus números y se compara con la anterior (flechas verdes = mejor, rojas = peor).</p><ul>'+
+'<li><b>Pruebas</b>: nombres sin definir, módulos que cargan, OPDS y sincronización contra un servidor WebDAV real.</li><li><b>Simulación</b>: varias Boox, laptop y nube con fallos de red; escenarios con nombre y recorridos al azar reproducibles.</li><li><b>Mutantes</b> (solo con <code>--completo</code>): se rompe el plugin a propósito y se exige que alguna prueba lo note.</li><li><b>Rendimiento</b>: peticiones y bytes por sincronización (exactos) y CPU (orientativa).</li><li><b>Usabilidad</b>: revisión del código en busca de mensajes en inglés, jerga y textos largos.</li><li><b>Código</b>: tamaño y proporción de pruebas.</li><li><b>Dispositivo</b> (con <code>--dispositivo</code>): arranque y memoria en la Boox real.</li></ul><p>Detalles y cómo añadir métricas: <code>docs/PRUEBAS.md</code>.</p></div>')}
+};
+nav();VIEWS.resumen();
+</script></html>

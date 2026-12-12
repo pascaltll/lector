@@ -18,6 +18,7 @@ kill $P 2>/dev/null; rm -rf "$T/srv"/* "$T/local"/*
 SIN_ETAG=1 python3 -I servidor.py 8093 "$T/srv" >/dev/null 2>&1 & P=$!
 sleep 1
 luajit arnes.lua 8093 "$T/local" sin_etag "$T/srv" 2>&1 | grep -v "^sh:"
+if [ -z "${SIN_SIMULACION:-}" ]; then
 echo "== simulación (varias Boox, laptop, nube; fallos de red; recorridos al azar)"
 # Los escenarios van en un proceso y las semillas se reparten entre los núcleos (PARTES procesos).
 # Variables: SEMILLAS (60), PARTES (núcleos, máx. 4), LIMITE (s por prueba, 30), VERBOSO=1 (nombre de cada prueba), TRAZA=1.
@@ -32,3 +33,4 @@ for pid in "${pids[@]}"; do wait "$pid" || malo=1; done
 cat "$T/esc.txt" "$T"/azar*.txt | grep -v "^  ok\|^$\|^==" | grep -v "pasan, 0 fallos" || true
 echo "escenarios: $(grep -c '^  ok' "$T/esc.txt") ok · semillas al azar: $(cat "$T"/azar*.txt | grep -c '^  ok') ok"
 test "$malo" -eq 0
+fi

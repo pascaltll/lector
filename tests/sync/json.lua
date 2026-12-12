@@ -5,7 +5,7 @@ local function enc(v)
     if t == "table" then
         if #v > 0 or next(v) == nil then local o = {}; for i, x in ipairs(v) do o[i] = enc(x) end; return "[" .. table.concat(o, ",") .. "]" end
         local keys = {}; for k in pairs(v) do keys[#keys + 1] = tostring(k) end; table.sort(keys)
-        local o = {}; for _, k in ipairs(keys) do o[#o + 1] = enc(k) .. ":" .. enc(v[k] ~= nil and v[k] or v[tonumber(k)]) end
+        local o = {}; for _, k in ipairs(keys) do o[#o + 1] = enc(k) .. ":" .. enc((function() local x = v[k]; if x == nil then x = v[tonumber(k)] end return x end)()) end
         return "{" .. table.concat(o, ",") .. "}"
     elseif t == "string" then return '"' .. v:gsub('[%c"\\]', function(c) return string.format("\\u%04x", c:byte()) end) .. '"'
     else return tostring(v) end
