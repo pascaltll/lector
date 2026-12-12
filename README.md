@@ -8,6 +8,8 @@ Nació como una copia de [KOReader](https://github.com/koreader/koreader) v2026.
 y se desarrolla por separado. El código está en `core/`; gracias a sus autores.
 
 - Descargas: pestaña **Releases**.
+- Cómo se usa: [docs/MANUAL.md](docs/MANUAL.md).
+- Para continuar el proyecto: [docs/HANDOFF.md](docs/HANDOFF.md).
 - Cómo se desarrolla y publica: [docs/FLUJO.md](docs/FLUJO.md).
 
 Licencia AGPL-3.0, la misma de KOReader.
