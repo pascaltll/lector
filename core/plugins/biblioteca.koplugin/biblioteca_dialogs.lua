@@ -411,6 +411,7 @@ Dialogs.Sheet, Dialogs.Alert, Dialogs.Confirm, Dialogs.Toast, Dialogs.Custom = S
 Dialogs.Wait = Wait
 Dialogs.Entry = Entry
 require("biblioteca_dialogs_form")(Dialogs, Base)
+require("biblioteca_dialogs_values")(Dialogs, Base)
 
 require("biblioteca_dialogs_restyle")(Dialogs, Sheet, Alert, Confirm, Toast)
 

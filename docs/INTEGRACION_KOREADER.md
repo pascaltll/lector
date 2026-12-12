@@ -43,3 +43,11 @@ sincronización, papelera, actualizaciones.
 
 Cada tanda: mover el código al núcleo, borrar el parche del plugin, probar en la Boox, y comprobar
 que `tests/correr.sh` sigue verde.
+
+## Estado
+
+- **Tanda 1 (hecha):** arranque y vuelta de un libro directo a Biblioteca con `FileManager.on_shown`.
+- **Tanda 2 (parcial):** cuadros de valor (`Spin`, `Radio`) y interruptores. Los cuatro avisos
+  (InfoMessage, ConfirmBox, Notification, ButtonDialog) **se quedan** con el mecanismo de `Class.new`:
+  mover sus archivos al núcleo no daba ninguna ventaja (las mismas piezas de dibujo viven en el plugin) y
+  sí un riesgo de romper los ~90 usos. Pendiente: `DoubleSpinWidget`, `MultiConfirmBox`.

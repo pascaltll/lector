@@ -21,6 +21,11 @@ local RULES = {
     { "ui/widget/confirmbox", Confirm, function(o)
         return plainText(o.text) and not o.other_buttons and not o.keep_dialog_open end },
     { "ui/widget/notification", Toast, function(o) return plainText(o.text) end },
+    -- Cuadros de valor: solo la forma de uso que soportan (ver biblioteca_dialogs_values.lua).
+    { "ui/widget/spinwidget", Dialogs.Spin, function(o)
+        return o.callback ~= nil and (o.value_table ~= nil or type(o.value) == "number") end },
+    { "ui/widget/radiobuttonwidget", Dialogs.Radio, function(o)
+        return type(o.radio_buttons) == "table" and o.callback ~= nil end },
     { "ui/widget/buttondialog", Sheet, function(o)
         if type(o.buttons) ~= "table" or o.rows_per_page then return false end
         for _, line in ipairs(o.buttons) do

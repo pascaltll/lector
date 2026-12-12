@@ -28,6 +28,12 @@ function Menu.root(tabs)
     return out
 end
 
+-- Mayúsculas con acentos (string.upper de Lua no toca á, é, ñ…).
+local ACCENTS = { ["á"] = "Á", ["é"] = "É", ["í"] = "Í", ["ó"] = "Ó", ["ú"] = "Ú", ["ñ"] = "Ñ", ["ü"] = "Ü" }
+function Menu.upper(text)
+    return (text:upper():gsub("[\195][\128-\191]", function(ch) return ACCENTS[ch] or ch end))
+end
+
 function Menu.text(item)
     local text = item.text_func and item.text_func() or item.text or ""
     return (text:gsub("%s*\n%s*", " "))
@@ -97,7 +103,7 @@ function Menu.show(ui)
     local m
     m = require("biblioteca_reader").list({
         keep_open = true,
-        title = function() return ((m and m.title_text) or "Todos los ajustes"):upper() end,
+        title = function() return Menu.upper((m and m.title_text) or "Todos los ajustes") end,
         items = function()
             local rows = {}
             for _, item in ipairs(m and m.item_table or top) do
@@ -108,12 +114,13 @@ function Menu.show(ui)
                 }
                 rows[#rows].right, rows[#rows].control = Menu.mark(item)
             end
-            -- Tres o más casillas seguidas son opciones excluyentes (2, 5, 10 minutos…): círculos, no interruptores.
+            -- Opciones excluyentes que KOReader no marca como `radio` (2, 5, 10 minutos…): tres o más casillas
+            -- seguidas cuyo texto lleva un número se dibujan como círculos. Las demás son interruptores sueltos.
             local i = 1
             while i <= #rows do
-                if rows[i].control then
+                if rows[i].control and rows[i].text:find("%d") then
                     local j = i
-                    while rows[j + 1] and rows[j + 1].control do j = j + 1 end
+                    while rows[j + 1] and rows[j + 1].control and rows[j + 1].text:find("%d") do j = j + 1 end
                     if j - i + 1 >= 3 then for n = i, j do rows[n].control.radio = true end end
                     i = j + 1
                 else

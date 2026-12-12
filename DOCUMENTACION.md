@@ -507,6 +507,7 @@ el plugin. Plan completo y orden: `docs/INTEGRACION_KOREADER.md`. Lo ya hecho:
 | Gancho `FileManager.on_shown(fm)` | `core/frontend/apps/filemanager/filemanager.lua` (`showFiles`) | Se llama justo después de mostrar el explorador, en la misma llamada. Biblioteca (`main.lua`) se pone encima ahí, antes de que se pinte nada: no se ve la lista de archivos al arrancar ni al cerrar un libro |
 | Avisos de espera (`Dialogs.Wait`) | `biblioteca_dialogs.lua` | «Abriendo…», «Conectando…»: píldora de acento sobre la barra, no cierra con cualquier toque. `Alert:new` la usa solo si el texto es una línea que acaba en «…» |
 | Controles de las listas | `biblioteca_reader_list.lua` (`control`) | Interruptor para casillas y círculo para opciones únicas (tres o más casillas seguidas = excluyentes, ver `biblioteca_menu.lua`) |
+| Cuadros de valor (`Dialogs.Spin`, `Dialogs.Radio`) | `biblioteca_dialogs_values.lua` + reglas en `biblioteca_dialogs_restyle.lua` | Sustituyen a `SpinWidget` y `RadioButtonWidget` de KOReader con la misma forma de uso (unos 90 usos). `DoubleSpinWidget` y `MultiConfirmBox` siguen con el diseño original |
 | Información del libro | `biblioteca_reader.lua` (`R.info`) | Ficha propia, solo con datos conocidos |
 | Ajustes de página | `biblioteca_options.lua` (`optionBlock`) | Nombre en serif, valor actual a la derecha, ayuda en botón redondo |
 
