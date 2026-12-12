@@ -171,6 +171,7 @@ class TraducirActivity : Activity() {
         })
         poner(boton("De: ${idiomas[origen]}  ⇄", false) { // por si se detectó mal
             val lista = idiomas.keys.toList()
+            reintentado = true // lo elige la persona: no se corrige solo
             origen = lista[(lista.indexOf(origen) + 1) % lista.size]
             if (origen == destino) destino = lista[(lista.indexOf(origen) + 1) % lista.size]
             traducir()
@@ -185,6 +186,11 @@ class TraducirActivity : Activity() {
         }
     }
 
+    // Si el idioma de origen se detectó mal (una palabra suelta en español tomada por inglés), la «traducción»
+    // sale igual que el texto. Entonces se intercambian origen y destino una sola vez, en vez de
+    // enseñar el mismo texto como si fuera una traducción.
+    private var reintentado = false
+
     private fun traducir() {
         pintarBotones()
         titulo.text = "${idiomas[origen]} → ${idiomas[destino]}".uppercase()
@@ -198,7 +204,20 @@ class TraducirActivity : Activity() {
         t.downloadModelIfNeeded(DownloadConditions.Builder().build())
             .addOnSuccessListener {
                 t.translate(texto)
-                    .addOnSuccessListener { if (t === traductor) resultado.text = it }
+                    .addOnSuccessListener {
+                        if (t !== traductor) return@addOnSuccessListener
+                        val igual = it.trim().lowercase() == texto.trim().lowercase()
+                        if (igual && !reintentado) {
+                            reintentado = true
+                            // ya estaba en el idioma de destino: ese pasa a ser el origen, y se traduce al que se había detectado
+                            val antes = origen
+                            origen = destino
+                            destino = antes
+                            traducir()
+                            return@addOnSuccessListener
+                        }
+                        resultado.text = it
+                    }
                     .addOnFailureListener { if (t === traductor) resultado.text = "No se pudo traducir: ${it.message}" }
             }
             .addOnFailureListener {
