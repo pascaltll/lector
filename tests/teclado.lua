@@ -56,7 +56,25 @@ check(seen["ё"] == nil, "ruso: la ё va como variante de la е, no como tecla")
 local e
 for _, key in ipairs(ru.keys[2]) do if type(key[2]) == "table" and key[2][1] == "е" then e = key end end
 check(e and e[2].south == "ё", "ruso: «е» ofrece «ё» hacia abajo")
+-- cada fila ocupa lo mismo que la de números (10 unidades), si no, se sale de la pantalla
+for r = 1, 4 do
+    local total = 0
+    for _, key in ipairs(ru.keys[r]) do total = total + (key.width or ru.keys[r].width or 1.0) end
+    check(math.abs(total - 10) < 0.001, string.format("ruso: la fila %d suma %.3f unidades (debe ser 10)", r, total))
+end
 check(ru.keys[5][4].label == "пробел", "ruso: la barra espaciadora dice «пробел»")
+
+-- Todas las distribuciones (menos la portuguesa, que ya trae su propia fila 2 más corta): cada fila suma 10 unidades
+for _, name in ipairs(layouts) do
+    if name ~= "pt" then
+        local kb = loadfile(dir .. name .. "_keyboard.lua")()
+        for r, row in ipairs(kb.keys) do
+            local total = 0
+            for _, key in ipairs(row) do total = total + (key.width or row.width or 1.0) end
+            check(math.abs(total - 10) < 0.001, string.format("%s: la fila %d suma %.3f (debe ser 10)", name, r, total))
+        end
+    end
+end
 
 -- Registro en VirtualKeyboard
 local src = io.open(raiz .. "/core/frontend/ui/widget/virtualkeyboard.lua"):read("*a")

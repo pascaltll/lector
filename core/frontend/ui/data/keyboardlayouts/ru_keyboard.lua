@@ -58,6 +58,13 @@ keys[4] = { shift }
 for _, key in ipairs(letters4) do keys[4][#keys[4] + 1] = key end
 keys[4][#keys[4] + 1] = backspace
 
+-- KOReader reparte el ancho según las 10 teclas de la fila de números. Las filas rusas llevan 12 teclas, así
+-- que cada una mide menos para que la fila entera ocupe lo mismo: 10 unidades en total.
+keys[2].width = 10 / 12
+keys[3].width = 10 / 12
+shift.width, backspace.width = 1.0, 1.0 -- dos teclas de una unidad + nueve letras de 8/9 = 10
+keys[4].width = 8 / 9
+
 keys[5][4].label = "пробел"
 
 return ru_keyboard
