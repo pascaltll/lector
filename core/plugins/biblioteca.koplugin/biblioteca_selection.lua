@@ -81,10 +81,9 @@ local function menu(hl, index)
     for _, id in ipairs(order) do
         if not used[id] then rest[#rest + 1] = by_id[id] end
     end
-    -- si lo seleccionado está abajo, el menú sale arriba para no taparlo
+    -- El sitio del menú (abajo o arriba) se decide al final, midiendo, para no tapar lo seleccionado.
     local position = "bottom"
     local boxes = hl.selected_text and hl.selected_text.sboxes
-    if boxes and boxes[#boxes] and boxes[#boxes].y > Device.screen:getHeight() * 0.6 then position = "top" end
 
     local dlg
     -- `keep_open`: el menú sigue hasta que la acción abre su propia ventana (el diccionario), que lo cierra al
@@ -107,7 +106,8 @@ local function menu(hl, index)
     dlg = Dialogs.Custom:new{
         position = position, quiet_close = true,
         tap_close_callback = function() clearSelection(hl) end,
-        builder = function(k, SW)
+        builder = function(k, SW, _, me)
+            local position = me.position
             local PAPER, ACCENT = k.theme()
             local M = k.px(position == "top" and 18 or 28)
             local W = position == "top" and SW - 2 * k.px(16) or SW
@@ -206,6 +206,21 @@ local function menu(hl, index)
             return k.sheet(SW, M, items, h)
         end,
     }
+    -- Abajo si no tapa lo seleccionado; si lo tapa, arriba; si tampoco, donde tape menos.
+    if boxes and boxes[1] then
+        local top, bottom = math.huge, 0
+        for _, b in ipairs(boxes) do
+            top, bottom = math.min(top, b.y), math.max(bottom, b.y + b.h)
+        end
+        local gap = Dialogs.kit.px(12) -- un respiro entre la palabra y el menú
+        local function covered(d) return math.max(0, math.min(d.y + d.h, bottom + gap) - math.max(d.y, top - gap)) end
+        local below = covered(dlg.dimen)
+        if below > 0 then
+            dlg.position = "top"
+            dlg:place()
+            if covered(dlg.dimen) >= below then dlg.position = "bottom"; dlg:place() end
+        end
+    end
     hl.highlight_dialog = dlg
     UIManager:show(dlg)
 end
