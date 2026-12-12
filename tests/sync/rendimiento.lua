@@ -23,7 +23,7 @@ for _, n in ipairs({ 10, 50, 200 }) do
     local before = w.requests
     local ms = cpu(function() A:sync() end)
     put("primera_sync_peticiones_" .. n, w.requests - before, "peticiones", "Primera sincronización con " .. n .. " libros y " .. math.floor(n / 2) .. " de estudio")
-    put("primera_sync_ms_" .. n, math.floor(ms), "ms CPU", "Tiempo de CPU de esa sincronización (orientativo)")
+    put("primera_sync_ms_" .. n, math.floor(ms), "ms CPU", "CPU de la primera sincronización con " .. n .. " libros (orientativo)")
     before = w.requests
     B:sync()
     put("bajada_peticiones_" .. n, w.requests - before, "peticiones", "Otra Boox baja todo (" .. n + math.floor(n / 2) .. " archivos)")

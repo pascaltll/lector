@@ -1,100 +1,138 @@
 <!doctype html><html lang=es><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Informe de calidad · Lector</title>
 <style>
-:root{--bg:#111;--panel:#1b1b1b;--fg:#eee;--mut:#9a9a9a;--ok:#3a3;--bad:#d33;--warn:#d90;--sel:#2c3350;--line:#8884}
-@media (prefers-color-scheme:light){:root{--bg:#f3f3f3;--panel:#fff;--fg:#222;--mut:#666;--sel:#dde3ff}}
-*{box-sizing:border-box}body{font:15px/1.45 system-ui;margin:0;background:var(--bg);color:var(--fg)}
-header{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:14px;align-items:baseline}
-h1{margin:0;font-size:20px}h2{font-size:17px;margin:0 0 8px}h3{font-size:15px;margin:14px 0 6px}
-.pill{padding:3px 11px;border-radius:12px;font-weight:600;color:#fff}.pill.ok{background:var(--ok)}.pill.bad{background:var(--bad)}.pill.warn{background:var(--warn)}
-.mut{color:var(--mut);font-size:13px}
-nav{display:flex;flex-wrap:wrap;gap:4px;padding:8px 20px;border-bottom:1px solid var(--line)}
-nav button{background:none;color:var(--fg);border:0;padding:7px 14px;border-radius:6px;cursor:pointer;font:inherit}nav button.on{background:var(--sel);font-weight:600}
-main{padding:18px 20px;max-width:1400px;margin:auto}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
-.card{background:var(--panel);border-radius:8px;padding:12px 14px;border-left:4px solid var(--ok)}.card.bad{border-color:var(--bad)}.card.warn{border-color:var(--warn)}
-.big{font-size:26px;font-weight:700}.unit{font-size:12px;color:var(--mut)}.lbl{font-size:13px;margin-top:2px}
-.delta{font-size:12px;font-weight:600}.delta.good{color:var(--ok)}.delta.worse{color:var(--bad)}.delta.same{color:var(--mut)}
-table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:8px;overflow:hidden}th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line);font-size:14px}th{font-size:12px;color:var(--mut);text-transform:uppercase}
-td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
-.row{padding:5px 8px;border-left:4px solid var(--ok);margin:3px 0;cursor:pointer;display:flex;justify-content:space-between;gap:10px;background:var(--panel)}.row.bad{border-color:var(--bad)}.row:hover,.row.sel{background:var(--sel)}.row small{color:var(--mut);white-space:nowrap}
-.grid{display:flex;flex-wrap:wrap;gap:3px;margin:8px 0}.cell{width:14px;height:14px;border-radius:3px;cursor:pointer;background:var(--ok)}.cell.bad{background:var(--bad)}.cell.sel{outline:2px solid var(--fg)}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}@media (max-width:900px){.two{grid-template-columns:1fr}}
-section.box{background:var(--panel);padding:12px 14px;border-radius:8px}
-#log,#trace{background:#0003;padding:8px;max-height:280px;overflow:auto;font:13px monospace;border-radius:6px}#log div.now{background:var(--sel)}#log div.done{color:var(--mut)}
-button.b,input,select{background:var(--panel);color:var(--fg);border:1px solid var(--line);padding:5px 10px;border-radius:5px;font:inherit;cursor:pointer}.bar{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center}
-ul.p{margin:6px 0;padding-left:20px;color:#f88;font-size:13px}
-svg.spark{width:120px;height:26px;display:block;margin-top:6px}
-code{background:#0004;padding:1px 5px;border-radius:4px}.guide p,.guide li{max-width:900px}
+:root{--bg:#0d1117;--surface:#161b22;--surface2:#1c232d;--border:#2a323d;--fg:#e6edf3;--mut:#8b96a4;--ok:#2ea043;--okbg:#12261a;--bad:#f85149;--badbg:#2d1517;--warn:#d29922;--accent:#4c8dff;--accentbg:#16243d;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:light){:root{--bg:#f4f6f9;--surface:#fff;--surface2:#f0f3f7;--border:#d8dee6;--fg:#1c2430;--mut:#667385;--ok:#1a7f37;--okbg:#e4f5e9;--bad:#cf222e;--badbg:#fdeaec;--warn:#9a6700;--accent:#0b5fdb;--accentbg:#e4eeff}}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);display:grid;grid-template-columns:232px 1fr}
+@media (max-width:860px){body{grid-template-columns:1fr}aside{position:static!important;height:auto!important}}
+aside{background:var(--surface);border-right:1px solid var(--border);padding:18px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{display:flex;gap:10px;align-items:center;padding:0 8px 16px;border-bottom:1px solid var(--border);margin-bottom:12px}
+.logo{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,var(--accent),#7c4dff);display:grid;place-items:center;color:#fff;font-weight:800}
+.brand b{display:block;font-size:15px}.brand span{font-size:12px;color:var(--mut)}
+aside button{display:flex;width:100%;gap:10px;align-items:center;background:none;color:var(--mut);border:0;padding:8px 10px;border-radius:6px;cursor:pointer;font:inherit;text-align:left;margin:1px 0}
+aside button:hover{background:var(--surface2);color:var(--fg)}aside button.on{background:var(--accentbg);color:var(--accent);font-weight:600}
+aside .ico{width:18px;text-align:center;font-size:14px}aside .cnt{margin-left:auto;font-size:11px;background:var(--surface2);color:var(--mut);border-radius:9px;padding:0 7px}
+aside button.on .cnt{background:var(--accent);color:#fff}
+.sep{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);padding:14px 10px 4px}
+.content{min-width:0}
+.banner{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:14px 26px;border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:5}
+.status{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;padding:6px 14px;border-radius:20px}
+.status.ok{background:var(--okbg);color:var(--ok)}.status.bad{background:var(--badbg);color:var(--bad)}
+.status i{width:9px;height:9px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 25%,transparent)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--mut);font-size:12.5px;margin-left:auto}.meta b{color:var(--fg);font-weight:600;font-family:var(--mono)}
+main{padding:22px 26px 60px;max-width:1500px}
+h2{font-size:18px;margin:0 0 4px}h3{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);margin:26px 0 10px;font-weight:600}
+.sub{color:var(--mut);margin:0 0 16px;max-width:820px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--ok)}.kpi.bad::before{background:var(--bad)}.kpi.neutral::before{background:var(--border)}
+.kpi .n{font-size:28px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}.kpi .n small{font-size:14px;color:var(--mut);font-weight:500}
+.kpi .l{color:var(--mut);font-size:12.5px;margin-top:3px}
+.hero{display:grid;grid-template-columns:auto 1fr;gap:26px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px 26px;margin-bottom:14px}
+@media (max-width:700px){.hero{grid-template-columns:1fr}}
+.gauge{position:relative;width:150px;height:150px}.gauge svg{transform:rotate(-90deg)}.gauge .c{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.gauge b{font-size:30px;display:block;line-height:1}.gauge span{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.bars{display:grid;gap:8px}.bar2{display:grid;grid-template-columns:150px 1fr 70px;gap:10px;align-items:center;font-size:13px}
+.track{height:9px;background:var(--surface2);border-radius:5px;overflow:hidden;display:flex}.track i{display:block;height:100%}.track .o{background:var(--ok)}.track .b{background:var(--bad)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:13px 15px}
+.tile .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}.tile .u{font-size:12px;color:var(--mut);margin-left:4px;font-weight:500}
+.tile .t{font-size:12.5px;color:var(--mut);margin:2px 0 6px;min-height:34px}
+.chip{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:10px;background:var(--surface2);color:var(--mut)}.chip.good{background:var(--okbg);color:var(--ok)}.chip.worse{background:var(--badbg);color:var(--bad)}
+svg.spark{width:100%;height:30px;display:block;margin-top:6px;color:var(--accent)}
+table{width:100%;border-collapse:separate;border-spacing:0;background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+th{background:var(--surface2);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);font-weight:600}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--border)}tr:last-child td{border-bottom:0}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tbody tr:hover td{background:var(--surface2)}.mono{font-family:var(--mono);font-size:12.5px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:2px 10px;border-radius:12px}.badge.ok{background:var(--okbg);color:var(--ok)}.badge.bad{background:var(--badbg);color:var(--bad)}
+.mut{color:var(--mut)}
+.split{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:16px;align-items:start}@media (max-width:1000px){.split{grid-template-columns:1fr}}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden}.panel .hd{padding:10px 14px;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:center;font-weight:600}
+.panel .bd{padding:12px 14px}
+.list{max-height:560px;overflow:auto}.it{display:flex;gap:9px;align-items:flex-start;padding:7px 14px;border-bottom:1px solid var(--border);cursor:pointer;border-left:3px solid transparent}
+.it:hover{background:var(--surface2)}.it.sel{background:var(--accentbg);border-left-color:var(--accent)}.it .g{font-size:13px;margin-top:1px}.g.ok{color:var(--ok)}.g.bad{color:var(--bad)}.it .tm{margin-left:auto;color:var(--mut);font-size:11.5px;white-space:nowrap;font-family:var(--mono)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(16px,1fr));gap:4px}.cell{aspect-ratio:1;border-radius:3px;background:var(--ok);opacity:.85;cursor:pointer}.cell:hover{opacity:1}.cell.bad{background:var(--bad);opacity:1}.cell.sel{outline:2px solid var(--fg);outline-offset:1px}
+.term{background:#0a0e14;color:#c9d1d9;border-radius:8px;font:12.5px/1.6 var(--mono);padding:10px 0;max-height:300px;overflow:auto}
+.term div{padding:0 14px;white-space:pre-wrap}.term div.now{background:#1f3a66;color:#fff}.term div.done{color:#6b7684}.term .no{color:#566;margin-right:10px;user-select:none}
+.ctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.btn,select,input[type=text]{background:var(--surface2);color:var(--fg);border:1px solid var(--border);padding:5px 12px;border-radius:6px;font:inherit;cursor:pointer}.btn:hover{border-color:var(--accent)}.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+input[type=text]{cursor:text;width:100%}
+.fail{background:var(--badbg);border:1px solid color-mix(in srgb,var(--bad) 40%,transparent);color:var(--bad);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:13px}.fail li{margin:2px 0}.fail ul{margin:0;padding-left:18px}
+.heat{font-variant-numeric:tabular-nums}
+code{background:var(--surface2);padding:1px 6px;border-radius:4px;font-family:var(--mono);font-size:12.5px}.guide li{margin:5px 0}.guide p,.guide ul{max-width:860px}
+.empty{color:var(--mut);padding:26px;text-align:center;border:1px dashed var(--border);border-radius:10px}
 </style>
-<header><h1>Informe de calidad · Lector</h1><span id=top></span><span class=mut id=meta></span></header>
-<nav id=nav></nav><main id=main></main>
+<aside><div class=brand><div class=logo>L</div><div><b>Lector · QA</b><span id=ver></span></div></div><div id=nav></div></aside>
+<div class=content><div class=banner id=banner></div><main id=main></main></div>
 <script>
 /*DATOS*/
 const $=(s,r=document)=>r.querySelector(s);const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const cur=DATA.current,hist=DATA.history,sim=DATA.sim;
 const prev=(()=>{const i=hist.findIndex(h=>h.meta.date===cur.meta.date);return i>0?hist[i-1]:null})();
 const fmt=v=>typeof v==='number'?(Math.abs(v)>=1000?v.toLocaleString('es'):String(v)):v;
-function metricIn(run,group,id){const g=(run&&run.metrics&&run.metrics[group])||[];return g.find(m=>m.id===id)}
-function delta(m,group){if(!prev)return '<span class="delta same">primera medición</span>';const p=metricIn(prev,group,m.id);if(!p)return '<span class="delta same">nueva</span>';
-const d=m.value-p.value;if(d===0)return '<span class="delta same">= igual que '+esc(prev.meta.version)+'</span>';
-const better=m.lower?d<0:d>0;const pct=p.value?Math.round(d/p.value*100):0;
-return '<span class="delta '+(better?'good':'worse')+'">'+(d>0?'+':'')+fmt(Math.round(d*100)/100)+' ('+(pct>0?'+':'')+pct+' %) vs '+esc(prev.meta.version)+'</span>'}
-function spark(group,id){const pts=hist.map(h=>{const m=metricIn(h,group,id);return m?m.value:null}).filter(v=>v!==null);if(pts.length<2)return '';
-const mn=Math.min(...pts),mx=Math.max(...pts),w=120,h=26;const y=v=>mx===mn?h/2:h-3-(v-mn)/(mx-mn)*(h-6);
-const d=pts.map((v,i)=>(i?'L':'M')+(i/(pts.length-1)*(w-6)+3).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
-return '<svg class=spark viewBox="0 0 '+w+' '+h+'"><path d="'+d+'" fill=none stroke=currentColor stroke-width=1.6 opacity=.7 /></svg>'}
-function cards(group){const g=cur.metrics[group]||[];if(!g.length)return '<p class=mut>Sin datos en esta medición.</p>';
-return '<div class=cards>'+g.map(m=>'<div class=card><div class=big>'+fmt(m.value)+' <span class=unit>'+esc(m.unit)+'</span></div><div class=lbl>'+esc(m.label)+'</div>'+delta(m,group)+spark(group,m.id)+'</div>').join('')+'</div>'}
-const bad=cur.suites.filter(s=>!s.passed).length+(cur.simulation.passed?0:1)+((cur.mutants&&cur.mutants.survivors.length)?1:0);
-$('#top').innerHTML='<span class="pill '+(cur.summary.passed?'ok':'bad')+'">'+(cur.summary.passed?'todo bien':'hay fallos')+'</span>';
-$('#meta').textContent='versión '+cur.meta.version+' · '+cur.meta.commit+(cur.meta.dirty?' (con cambios sin guardar)':'')+' · rama '+cur.meta.branch+' · '+cur.meta.date.replace('T',' ')+' · modo '+cur.meta.mode;
-const TABS=[['resumen','Resumen'],['pruebas','Pruebas'],['sim','Simulación'],['rend','Rendimiento'],['usa','Usabilidad'],['cod','Código'],['disp','Dispositivo'],['hist','Versiones'],['guia','Cómo leerlo']];
-let tab='resumen';
-function nav(){$('#nav').innerHTML=TABS.map(t=>'<button class="'+(t[0]===tab?'on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>').join('')}
-function go(t){tab=t;nav();VIEWS[t]()}
-const out=h=>{$('#main').innerHTML=h};
+const metricIn=(run,g,id)=>((run&&run.metrics&&run.metrics[g])||[]).find(m=>m.id===id);
+const pv=()=>prev.meta.version+(prev.meta.version===cur.meta.version?' '+prev.meta.commit:'');
+function chip(m,g){if(!prev)return '<span class=chip>primera medición</span>';const p=metricIn(prev,g,m.id);if(!p)return '<span class=chip>nueva</span>';const d=m.value-p.value;
+if(d===0)return '<span class=chip>= '+esc(pv())+'</span>';const better=m.lower?d<0:d>0,pct=p.value?Math.round(d/p.value*100):0;
+const noisy=/CPU/.test(m.unit); // los milisegundos de CPU varían de una ejecución a otra: no se juzgan
+ return '<span class="chip '+(noisy?'':(better?'good':'worse'))+'">'+(better?'▼':'▲')+' '+(d>0?'+':'')+fmt(Math.round(d*100)/100)+' ('+(pct>0?'+':'')+pct+' %) vs '+esc(pv())+'</span>'}
+function spark(g,id){const pts=hist.map(h=>{const m=metricIn(h,g,id);return m?m.value:null}).filter(v=>v!==null);if(pts.length<2)return '';
+const mn=Math.min(...pts),mx=Math.max(...pts),w=240,h=30,y=v=>mx===mn?h/2:h-4-(v-mn)/(mx-mn)*(h-8);
+const d=pts.map((v,i)=>(i?'L':'M')+(i/(pts.length-1)*(w-8)+4).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
+return '<svg class=spark viewBox="0 0 '+w+' '+h+'" preserveAspectRatio=none><path d="'+d+'" fill=none stroke=currentColor stroke-width=2 vector-effect=non-scaling-stroke /></svg>'}
+const tiles=g=>{const a=cur.metrics[g]||[];return a.length?'<div class=tiles>'+a.map(m=>'<div class=tile><div class=v>'+fmt(m.value)+'<span class=u>'+esc(m.unit)+'</span></div><div class=t>'+esc(m.label)+'</div>'+chip(m,g)+spark(g,m.id)+'</div>').join('')+'</div>':'<div class=empty>Sin datos en esta medición.</div>'};
+const S=cur.simulation,M=cur.mutants;
+const failSuites=cur.suites.filter(s=>!s.passed).length,failSim=(S.scenarios-S.scenarios_ok)+(S.seeds-S.seeds_ok);
+const rate=cur.summary.checks?cur.summary.checks_ok/cur.summary.checks:1;
+function gauge(p,color){const r=62,c=2*Math.PI*r;return '<div class=gauge><svg width=150 height=150><circle cx=75 cy=75 r='+r+' fill=none stroke="var(--surface2)" stroke-width=12 /><circle cx=75 cy=75 r='+r+' fill=none stroke="'+color+'" stroke-width=12 stroke-linecap=round stroke-dasharray="'+(c*p).toFixed(1)+' '+c.toFixed(1)+'" /></svg><div class=c><div><b>'+(p*100).toFixed(p===1?0:1)+' %</b><span>aprobadas</span></div></div></div>'}
+$('#ver').textContent='versión '+cur.meta.version;
+$('#banner').innerHTML='<div class="status '+(cur.summary.passed?'ok':'bad')+'"><i></i>'+(cur.summary.passed?'Todas las pruebas pasan':'Hay pruebas que fallan')+'</div><div class=meta><span>rama <b>'+esc(cur.meta.branch)+'</b></span><span>commit <b>'+esc(cur.meta.commit)+(cur.meta.dirty?'*':'')+'</b></span><span>modo <b>'+esc(cur.meta.mode)+'</b></span><span><b>'+cur.meta.date.replace('T',' ')+'</b></span>'+(cur.device?'<span>dispositivo <b>'+esc(cur.device)+'</b></span>':'')+'</div>';
+const TABS=[['resumen','◎','Resumen'],['pruebas','☑','Pruebas',cur.suites.length+1],['sim','⛭','Simulación',S.scenarios+S.seeds],['rend','⚡','Rendimiento'],['usa','☺','Usabilidad'],['cod','{ }','Código'],['disp','▭','Dispositivo'],['hist','⏱','Versiones',hist.length],['guia','?','Guía']];
+let tab=(TABS.find(t=>t[0]===location.hash.slice(1))||TABS[0])[0];
+function nav(){$('#nav').innerHTML=TABS.map((t,i)=>(i===1?'<div class=sep>Resultados</div>':'')+(i===3?'<div class=sep>Métricas</div>':'')+(i===7?'<div class=sep>Historia</div>':'')+'<button class="'+(t[0]===tab?'on':'')+'" onclick="go(\''+t[0]+'\')"><span class=ico>'+t[1]+'</span>'+t[2]+(t[3]!==undefined?'<span class=cnt>'+t[3]+'</span>':'')+'</button>').join('')}
+const go=t=>{tab=t;nav();VIEWS[t]();window.scrollTo(0,0)};const out=h=>{$('#main').innerHTML=h};
+const kpi=(n,l,ok,small)=>'<div class="kpi '+(ok===false?'bad':ok===null?'neutral':'')+'"><div class=n>'+n+(small?' <small>'+small+'</small>':'')+'</div><div class=l>'+l+'</div></div>';
+const bar=(label,ok,bad,right)=>{const t=Math.max(1,ok+bad);return '<div class=bar2><span>'+esc(label)+'</span><div class=track><i class=o style="width:'+ok/t*100+'%"></i><i class=b style="width:'+bad/t*100+'%"></i></div><span class="mono mut" style="text-align:right">'+right+'</span></div>'};
 const VIEWS={
-resumen(){const s=cur.simulation,m=cur.mutants;const k=(t,v,u,ok)=>'<div class="card '+(ok===false?'bad':'')+'"><div class=big>'+v+' <span class=unit>'+u+'</span></div><div class=lbl>'+t+'</div></div>';
-out('<h2>Resumen de la versión '+esc(cur.meta.version)+'</h2><div class=cards>'+
-k('Comprobaciones que pasan',cur.summary.checks_ok+' / '+cur.summary.checks,'',cur.summary.checks_ok===cur.summary.checks)+
-k('Suites de pruebas',cur.suites.filter(x=>x.passed).length+' / '+cur.suites.length,'',cur.suites.every(x=>x.passed))+
-k('Escenarios de simulación',s.scenarios_ok+' / '+s.scenarios,'',s.scenarios_ok===s.scenarios)+
-k('Recorridos al azar',s.seeds_ok+' / '+s.seeds,'semillas',s.seeds_ok===s.seeds)+
-(m?k('Mutantes detectados',m.killed+' / '+m.total,'',!m.survivors.length):k('Mutantes','—','ejecuta --completo'))+
-k('Peticiones simuladas',fmt(s.requests),'')+'</div>'+
-'<h3>Rendimiento</h3>'+cards('rendimiento')+
-'<h3>Usabilidad</h3>'+cards('usabilidad'))},
-pruebas(){out('<h2>Suites de pruebas</h2><table><tr><th>Suite</th><th>Qué comprueba</th><th class=n>ok</th><th class=n>fallos</th><th class=n>s</th><th></th></tr>'+
-cur.suites.map(s=>'<tr><td>'+esc(s.label)+'</td><td class=mut>'+esc(s.what)+'</td><td class=n>'+s.ok+'</td><td class=n>'+s.bad+'</td><td class=n>'+s.seconds+'</td><td><span class="pill '+(s.passed?'ok':'bad')+'">'+(s.passed?'ok':'falla')+'</span></td></tr>').join('')+
-'<tr><td>Simulación</td><td class=mut>Ver la pestaña Simulación.</td><td class=n>'+(cur.simulation.scenarios_ok+cur.simulation.seeds_ok)+'</td><td class=n>'+((cur.simulation.scenarios-cur.simulation.scenarios_ok)+(cur.simulation.seeds-cur.simulation.seeds_ok))+'</td><td class=n>'+cur.simulation.seconds+'</td><td><span class="pill '+(cur.simulation.passed?'ok':'bad')+'">'+(cur.simulation.passed?'ok':'falla')+'</span></td></tr></table>'+
-(cur.mutants?'<h3>Pruebas de las pruebas (mutantes)</h3><p>'+cur.mutants.killed+' de '+cur.mutants.total+' roturas intencionales detectadas.'+(cur.mutants.survivors.length?'</p><ul class=p>'+cur.mutants.survivors.map(x=>'<li>SOBREVIVE: '+esc(x)+'</li>').join('')+'</ul>':' Ninguna sobrevive.</p>'):'<p class=mut>Los mutantes solo se miden con <code>tests/informe.sh --completo</code> (unos 8 minutos).</p>'))},
+resumen(){out('<h2>Resumen de la versión '+esc(cur.meta.version)+'</h2><p class=sub>Estado de todas las pruebas y métricas medidas en esta ejecución, comparadas con la medición anterior.</p>'+
+'<div class=hero>'+gauge(rate,rate===1?'var(--ok)':'var(--bad)')+'<div class=bars>'+cur.suites.map(s=>bar(s.label.replace('Sincronización · ','Sync · '),s.ok,s.bad,s.ok+' ok')).join('')+bar('Simulación · escenarios',S.scenarios_ok,S.scenarios-S.scenarios_ok,S.scenarios_ok+' / '+S.scenarios)+bar('Simulación · al azar',S.seeds_ok,S.seeds-S.seeds_ok,S.seeds_ok+' / '+S.seeds)+(M?bar('Mutantes detectados',M.killed,M.total-M.killed,M.killed+' / '+M.total):'')+'</div></div>'+
+'<div class=kpis>'+kpi(cur.summary.checks_ok+'<small>/ '+cur.summary.checks+'</small>','Comprobaciones aprobadas',rate===1)+kpi(cur.suites.length-failSuites+'<small>/ '+cur.suites.length+'</small>','Suites de pruebas',failSuites===0)+
+kpi(fmt(S.requests),'Peticiones de red simuladas',null)+(M?kpi(M.killed+'<small>/ '+M.total+'</small>','Roturas intencionales detectadas',!M.survivors.length):kpi('—','Mutantes (usa --completo)',null))+kpi(cur.findings.length,'Hallazgos de usabilidad',cur.findings.length===0?true:null)+'</div>'+
+'<h3>Rendimiento</h3>'+tiles('rendimiento'))},
+pruebas(){out('<h2>Suites de pruebas</h2><p class=sub>Cada fila es un conjunto de pruebas que se ejecuta de forma automática.</p><table><thead><tr><th>Suite</th><th>Qué comprueba</th><th class=n>Aprobadas</th><th class=n>Fallos</th><th class=n>Tiempo</th><th>Estado</th></tr></thead><tbody>'+
+cur.suites.map(s=>'<tr><td><b>'+esc(s.label)+'</b></td><td class=mut>'+esc(s.what)+'</td><td class=n>'+s.ok+'</td><td class=n>'+s.bad+'</td><td class="n mono">'+s.seconds+' s</td><td><span class="badge '+(s.passed?'ok':'bad')+'">'+(s.passed?'✓ pasa':'✗ falla')+'</span></td></tr>').join('')+
+'<tr><td><b>Simulación</b></td><td class=mut>Varias Boox, laptop y nube con fallos de red (pestaña Simulación).</td><td class=n>'+(S.scenarios_ok+S.seeds_ok)+'</td><td class=n>'+failSim+'</td><td class="n mono">'+S.seconds+' s</td><td><span class="badge '+(S.passed?'ok':'bad')+'">'+(S.passed?'✓ pasa':'✗ falla')+'</span></td></tr></tbody></table>'+
+'<h3>Pruebas de las pruebas (mutantes)</h3>'+(M?'<div class=panel><div class=bd><b>'+M.killed+' de '+M.total+'</b> roturas intencionales detectadas ('+M.seconds+' s).'+(M.survivors.length?'<div class=fail><ul>'+M.survivors.map(x=>'<li>Sobrevive: '+esc(x)+'</li>').join('')+'</ul></div>':' <span class="badge ok">✓ ninguna sobrevive</span>')+'</div></div>':'<div class=empty>Solo se miden con <code>tests/informe.sh --completo</code> (unos 10 minutos).</div>'))},
 sim(){const L=sim.filter(r=>!r.name.startsWith('semilla')),Z=sim.filter(r=>r.name.startsWith('semilla'));
-out('<div class=two><section class=box><h2>Escenarios ('+L.length+')</h2><div class=bar><input id=q placeholder="buscar…"><label><input type=checkbox id=ob> solo fallos</label></div><div id=esc></div></section>'+
-'<section class=box><h2>Recorridos al azar ('+Z.length+')</h2><div class=mut>Cada cuadro es una semilla; clic para reproducirla paso a paso.</div><div class=grid id=grid></div><h3 id=title>—</h3><div id=probs></div>'+
-'<div class=bar><button class=b id=prev>◀</button><button class=b id=next>siguiente ▶</button><button class=b id=auto>▶ reproducir</button><select id=speed><option value=700>lento</option><option value=350 selected>normal</option><option value=100>rápido</option></select></div>'+
-'<div id=log></div><h3>Últimas peticiones</h3><div id=trace></div></section></div>');
-let c=null,pos=0,timer=null;const byId=id=>sim[id];
-function rows(){const q=$('#q').value.toLowerCase(),ob=$('#ob').checked;$('#esc').innerHTML=L.filter(r=>(!ob||!r.ok)&&r.name.toLowerCase().includes(q)).map(r=>'<div class="row '+(r.ok?'':'bad')+(c===r?' sel':'')+'" data-i="'+sim.indexOf(r)+'"><span>'+esc(r.name)+'</span><small>'+(r.seconds||0).toFixed(2)+' s</small></div>').join('')||'<div class=mut>nada</div>'}
-function cells(){$('#grid').innerHTML=Z.map(r=>'<span class="cell '+(r.ok?'':'bad')+(c===r?' sel':'')+'" title="'+esc(r.name)+'" data-i="'+sim.indexOf(r)+'"></span>').join('')}
-function paint(){const l=c.log||[];$('#log').innerHTML=l.length?l.map((x,k)=>'<div id=l'+k+' class="'+(k<pos?'done':'')+(k==pos-1?' now':'')+'">'+(k+1)+'. '+esc(x)+'</div>').join(''):'<span class=mut>(los escenarios con nombre no tienen lista de acciones: están en tests/sync/sim/escenarios.lua)</span>';const n=document.getElementById('l'+(pos-1));if(n)n.scrollIntoView({block:'nearest'})}
-function show(i){c=sim[i];pos=0;clearInterval(timer);$('#title').textContent=c.name+(c.ok?'  ✔':'  ✘');$('#probs').innerHTML=c.problems&&c.problems.length?'<ul class=p>'+c.problems.map(p=>'<li>'+esc(p)+'</li>').join('')+'</ul>':'<span class=mut>sin problemas · '+(c.requests||0)+' peticiones · '+(c.seconds||0).toFixed(2)+' s</span>';$('#trace').innerHTML=(c.trace||[]).map(esc).join('<br>')||'<span class=mut>—</span>';rows();cells();paint()}
+out('<h2>Simulación de sincronización</h2><p class=sub>El código real de sincronización corre contra un mundo simulado: varias Boox con relojes distintos, la laptop y una nube genérica, con fallos de red inyectados.</p>'+
+'<div class=split><div class=panel><div class=hd>Escenarios <span class=mut>'+L.length+'</span></div><div class=bd><input type=text id=q placeholder="Filtrar escenarios…"><label class=mut style="display:block;margin-top:8px"><input type=checkbox id=ob> solo fallos</label></div><div class=list id=esc></div>'+
+'<div class=hd style="border-top:1px solid var(--border)">Recorridos al azar <span class=mut>'+Z.length+'</span></div><div class=bd><div class=grid id=grid></div></div></div>'+
+'<div class=panel><div class=hd id=title>—</div><div class=bd><div id=probs></div><div class=ctl><button class=btn id=prev>◀</button><button class="btn pri" id=next>Siguiente ▶</button><button class=btn id=auto>▶ Reproducir</button><button class=btn id=reset>↺</button><select id=speed><option value=700>lento</option><option value=350 selected>normal</option><option value=100>rápido</option></select><span class=mut id=pos></span></div><div class=term id=log></div><h3>Últimas peticiones</h3><div class=term id=trace></div></div></div></div>');
+let c=null,pos=0,timer=null;
+const idx=r=>sim.indexOf(r);
+function rows(){const q=$('#q').value.toLowerCase(),ob=$('#ob').checked;$('#esc').innerHTML=L.filter(r=>(!ob||!r.ok)&&r.name.toLowerCase().includes(q)).map(r=>'<div class="it '+(c===r?'sel':'')+'" data-i="'+idx(r)+'"><span class="g '+(r.ok?'ok':'bad')+'">'+(r.ok?'●':'✗')+'</span><span>'+esc(r.name)+'</span><span class=tm>'+(r.seconds||0).toFixed(2)+'s</span></div>').join('')||'<div class=empty style="border:0">Nada coincide</div>'}
+function cells(){$('#grid').innerHTML=Z.map(r=>'<span class="cell '+(r.ok?'':'bad')+(c===r?' sel':'')+'" title="'+esc(r.name)+'" data-i="'+idx(r)+'"></span>').join('')}
+function paint(){const l=c.log||[];$('#pos').textContent=l.length?(pos+' / '+l.length):'';$('#log').innerHTML=l.length?l.map((x,k)=>'<div id=l'+k+' class="'+(k<pos?'done':'')+(k==pos-1?' now':'')+'"><span class=no>'+String(k+1).padStart(2,'0')+'</span>'+esc(x)+'</div>').join(''):'<div class=done>Los escenarios con nombre no tienen lista de acciones: están en tests/sync/sim/escenarios.lua</div>';const n=document.getElementById('l'+(pos-1));if(n)n.scrollIntoView({block:'nearest'})}
+function show(i){c=sim[i];pos=0;clearInterval(timer);$('#title').innerHTML='<span class="g '+(c.ok?'ok':'bad')+'">'+(c.ok?'●':'✗')+'</span> '+esc(c.name);
+$('#probs').innerHTML=c.problems&&c.problems.length?'<div class=fail><ul>'+c.problems.map(p=>'<li>'+esc(p)+'</li>').join('')+'</ul></div>':'<span class="badge ok">✓ sin problemas</span> <span class="mut mono"> '+(c.requests||0)+' peticiones · '+(c.seconds||0).toFixed(2)+' s</span>';
+$('#trace').innerHTML=(c.trace||[]).map(t=>'<div>'+esc(t)+'</div>').join('')||'<div class=done>—</div>';rows();cells();paint()}
 const step=d=>{if(c&&c.log){pos=Math.max(0,Math.min(c.log.length,pos+d));paint()}};
 $('#main').onclick=e=>{const t=e.target.closest('[data-i]');if(t)show(+t.dataset.i)};
-$('#next').onclick=()=>step(1);$('#prev').onclick=()=>step(-1);$('#auto').onclick=()=>{clearInterval(timer);timer=setInterval(()=>{if(!c||pos>=c.log.length)return clearInterval(timer);step(1)},+$('#speed').value)};
-$('#q').oninput=rows;$('#ob').onchange=rows;const first=sim.find(r=>!r.ok)||Z[0]||L[0];rows();cells();if(first)show(sim.indexOf(first))},
-rend(){out('<h2>Rendimiento (simulado)</h2><p class=mut>Las <b>peticiones</b> y los <b>bytes</b> son exactos y comparables entre versiones; los milisegundos de CPU dependen de la máquina y solo orientan.</p>'+cards('rendimiento'))},
-usa(){out('<h2>Usabilidad (revisión automática del código)</h2><p class=mut>No sustituye probar con una persona: revisa mensajes de error, textos largos y estilo.</p>'+cards('usabilidad')+
-'<h3>Hallazgos ('+cur.findings.length+')</h3>'+(cur.findings.length?'<table><tr><th>Tipo</th><th>Archivo</th><th class=n>Línea</th><th>Texto</th></tr>'+cur.findings.map(f=>'<tr><td>'+esc(f.kind)+'</td><td>'+esc(f.file)+'</td><td class=n>'+f.line+'</td><td>'+esc(f.text)+'</td></tr>').join('')+'</table>':'<p class=mut>Ninguno.</p>'))},
-cod(){out('<h2>Código</h2>'+cards('codigo')+'<h3>Archivos más grandes del plugin</h3><table><tr><th>Archivo</th><th class=n>Líneas</th></tr>'+cur.biggest.map(b=>'<tr><td>'+esc(b[0])+'</td><td class=n>'+b[1]+'</td></tr>').join('')+'</table>')},
-disp(){out('<h2>Dispositivo'+(cur.device?' · '+esc(cur.device):'')+'</h2>'+(cur.metrics.dispositivo.length?cards('dispositivo'):'<p class=mut>Esta medición no incluyó la Boox. Conéctala por adb y ejecuta <code>tests/informe.sh --dispositivo</code> (mide arranque en frío y memoria de la app instalada).</p>'))},
-hist(){const ids=[];['rendimiento','usabilidad','codigo','dispositivo'].forEach(g=>{(cur.metrics[g]||[]).forEach(m=>ids.push([g,m]))});
-const rows=hist.slice().reverse();out('<h2>Versiones medidas ('+hist.length+')</h2><table><tr><th>Versión</th><th>Fecha</th><th>Estado</th><th class=n>Comprobaciones</th><th class=n>Escenarios</th><th class=n>Semillas</th><th class=n>Mutantes</th></tr>'+
-rows.map(h=>'<tr><td>'+esc(h.meta.version)+' <span class=mut>'+esc(h.meta.commit)+(h.meta.dirty?' *':'')+'</span></td><td class=mut>'+h.meta.date.replace('T',' ')+'</td><td><span class="pill '+(h.summary.passed?'ok':'bad')+'">'+(h.summary.passed?'ok':'falla')+'</span></td><td class=n>'+h.summary.checks_ok+' / '+h.summary.checks+'</td><td class=n>'+h.simulation.scenarios_ok+' / '+h.simulation.scenarios+'</td><td class=n>'+h.simulation.seeds_ok+' / '+h.simulation.seeds+'</td><td class=n>'+(h.mutants?h.mutants.killed+' / '+h.mutants.total:'—')+'</td></tr>').join('')+'</table>'+
-'<h3>Métricas por versión</h3><table><tr><th>Métrica</th>'+rows.map(h=>'<th class=n>'+esc(h.meta.version)+'<br><span class=mut>'+esc(h.meta.commit)+'</span></th>').join('')+'</tr>'+
-ids.map(([g,m])=>'<tr><td>'+esc(m.label)+' <span class=mut>'+esc(m.unit)+'</span></td>'+rows.map(h=>{const x=metricIn(h,g,m.id);return '<td class=n>'+(x?fmt(x.value):'—')+'</td>'}).join('')+'</tr>').join('')+'</table>')},
-guia(){out('<div class=guide><h2>Cómo leer este informe</h2><p>Cada vez que ejecutas <code>tests/informe.sh</code> se corren todas las pruebas, se miden las métricas y el resultado se guarda en <code>tests/historial/&lt;versión&gt;-&lt;commit&gt;.json</code>. Esos archivos se guardan en git: así cada versión conserva sus números y se compara con la anterior (flechas verdes = mejor, rojas = peor).</p><ul>'+
-'<li><b>Pruebas</b>: nombres sin definir, módulos que cargan, OPDS y sincronización contra un servidor WebDAV real.</li><li><b>Simulación</b>: varias Boox, laptop y nube con fallos de red; escenarios con nombre y recorridos al azar reproducibles.</li><li><b>Mutantes</b> (solo con <code>--completo</code>): se rompe el plugin a propósito y se exige que alguna prueba lo note.</li><li><b>Rendimiento</b>: peticiones y bytes por sincronización (exactos) y CPU (orientativa).</li><li><b>Usabilidad</b>: revisión del código en busca de mensajes en inglés, jerga y textos largos.</li><li><b>Código</b>: tamaño y proporción de pruebas.</li><li><b>Dispositivo</b> (con <code>--dispositivo</code>): arranque y memoria en la Boox real.</li></ul><p>Detalles y cómo añadir métricas: <code>docs/PRUEBAS.md</code>.</p></div>')}
+$('#next').onclick=()=>step(1);$('#prev').onclick=()=>step(-1);$('#reset').onclick=()=>{pos=0;clearInterval(timer);paint()};
+$('#auto').onclick=()=>{clearInterval(timer);timer=setInterval(()=>{if(!c||pos>=c.log.length)return clearInterval(timer);step(1)},+$('#speed').value)};
+$('#q').oninput=rows;$('#ob').onchange=rows;const first=sim.find(r=>!r.ok)||Z[0]||L[0];rows();cells();if(first)show(idx(first))},
+rend(){out('<h2>Rendimiento</h2><p class=sub>Medido en el simulador. Las <b>peticiones</b> y los <b>bytes</b> son exactos y comparables entre versiones; los milisegundos de CPU dependen de la máquina y solo orientan.</p>'+tiles('rendimiento'))},
+usa(){out('<h2>Usabilidad</h2><p class=sub>Revisión automática del código: mensajes de error, textos largos y estilo. No sustituye probar con una persona.</p>'+tiles('usabilidad')+'<h3>Hallazgos ('+cur.findings.length+')</h3>'+(cur.findings.length?'<table><thead><tr><th>Tipo</th><th>Archivo</th><th class=n>Línea</th><th>Texto</th></tr></thead><tbody>'+cur.findings.map(f=>'<tr><td><span class=chip>'+esc(f.kind)+'</span></td><td class=mono>'+esc(f.file)+'</td><td class="n mono">'+f.line+'</td><td>'+esc(f.text)+'</td></tr>').join('')+'</tbody></table>':'<div class=empty>Sin hallazgos.</div>'))},
+cod(){const mx=Math.max(...cur.biggest.map(b=>b[1]));out('<h2>Código</h2><p class=sub>Tamaño del plugin y proporción de pruebas.</p>'+tiles('codigo')+'<h3>Archivos más grandes del plugin</h3><div class=panel><div class=bd><div class=bars>'+cur.biggest.map(b=>'<div class=bar2><span class=mono>'+esc(b[0].replace('biblioteca_',''))+'</span><div class=track><i class=o style="width:'+b[1]/mx*100+'%;background:var(--accent)"></i></div><span class="mono mut" style="text-align:right">'+b[1]+'</span></div>').join('')+'</div></div></div>')},
+disp(){out('<h2>Dispositivo'+(cur.device?' · '+esc(cur.device):'')+'</h2><p class=sub>Medido en la Boox conectada por adb.</p>'+(cur.metrics.dispositivo.length?tiles('dispositivo'):'<div class=empty>Esta medición no incluyó la Boox. Conéctala por adb y ejecuta <code>tests/informe.sh --dispositivo</code>.</div>'))},
+hist(){const ids=[];['rendimiento','usabilidad','codigo','dispositivo'].forEach(g=>(cur.metrics[g]||[]).forEach(m=>ids.push([g,m])));const rows=hist.slice().reverse();
+out('<h2>Versiones medidas</h2><p class=sub>Cada ejecución de <code>tests/informe.sh</code> queda guardada en <code>tests/historial/</code>.</p><table><thead><tr><th>Versión</th><th>Fecha</th><th>Estado</th><th class=n>Comprobaciones</th><th class=n>Escenarios</th><th class=n>Semillas</th><th class=n>Mutantes</th></tr></thead><tbody>'+
+rows.map(h=>'<tr><td><b>'+esc(h.meta.version)+'</b> <span class="mono mut">'+esc(h.meta.commit)+(h.meta.dirty?' *':'')+'</span></td><td class="mut mono">'+h.meta.date.replace('T',' ')+'</td><td><span class="badge '+(h.summary.passed?'ok':'bad')+'">'+(h.summary.passed?'✓ pasa':'✗ falla')+'</span></td><td class=n>'+h.summary.checks_ok+' / '+h.summary.checks+'</td><td class=n>'+h.simulation.scenarios_ok+' / '+h.simulation.scenarios+'</td><td class=n>'+h.simulation.seeds_ok+' / '+h.simulation.seeds+'</td><td class=n>'+(h.mutants?h.mutants.killed+' / '+h.mutants.total:'—')+'</td></tr>').join('')+'</tbody></table>'+
+'<h3>Métricas por versión</h3><div style="overflow:auto"><table><thead><tr><th>Métrica</th>'+rows.map(h=>'<th class=n>'+esc(h.meta.version)+'<br><span class="mono" style="text-transform:none">'+esc(h.meta.commit)+'</span></th>').join('')+'</tr></thead><tbody>'+
+ids.map(([g,m])=>'<tr><td>'+esc(m.label)+' <span class=mut>('+esc(m.unit)+')</span></td>'+rows.map(h=>{const x=metricIn(h,g,m.id);return '<td class="n heat">'+(x?fmt(x.value):'<span class=mut>—</span>')+'</td>'}).join('')+'</tr>').join('')+'</tbody></table></div>')},
+guia(){out('<div class=guide><h2>Cómo leer este informe</h2><p class=sub>Cada vez que ejecutas <code>tests/informe.sh</code> se corren todas las pruebas, se miden las métricas y el resultado se guarda en <code>tests/historial/&lt;versión&gt;-&lt;commit&gt;.json</code>. Esos archivos van a git: cada versión conserva sus números y se compara con la anterior (▼ verde = mejor, ▲ rojo = peor).</p><ul>'+
+'<li><b>Pruebas</b>: nombres sin definir, módulos que cargan, OPDS y sincronización contra un servidor WebDAV real.</li><li><b>Simulación</b>: varias Boox, laptop y nube con fallos de red; escenarios con nombre y recorridos al azar reproducibles por semilla.</li><li><b>Mutantes</b> (con <code>--completo</code>): se rompe el plugin a propósito y se exige que alguna prueba lo note.</li><li><b>Rendimiento</b>: peticiones y bytes por sincronización (exactos) y CPU (orientativa).</li><li><b>Usabilidad</b>: mensajes en inglés, jerga y textos largos.</li><li><b>Código</b>: tamaño y proporción de pruebas.</li><li><b>Dispositivo</b> (con <code>--dispositivo</code>): arranque y memoria en la Boox real.</li></ul><p class=mut>Detalles y cómo añadir métricas: <code>docs/PRUEBAS.md</code>.</p></div>')}
 };
-nav();VIEWS.resumen();
+nav();VIEWS[tab]();
 </script></html>

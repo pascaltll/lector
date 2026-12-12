@@ -56,6 +56,9 @@ def suites(args):
         title, _, body = sec.partition("\n")
         ok = len(re.findall(r"^\s*ok:", body, re.M))
         bad = len(re.findall(r"FALLA:|error:", body, re.M))
+        pure = re.search(r"(\d+) comprobaciones, (\d+) fallos", body)  # pruebas puras: «N comprobaciones, M fallos»
+        if pure and not ok:
+            ok, bad = int(pure.group(1)) - int(pure.group(2)), int(pure.group(2))
         out.append(dict(id="sync_" + re.sub(r"\W+", "_", title.strip().lower()), label="Sincronización · " + title.strip(),
                         what="Dos Boox y la laptop sobre un servidor WebDAV de verdad (python): " + title.strip(), passed=bad == 0 and code == 0,
                         ok=ok, bad=bad, seconds=round(secs / max(1, len(sections)), 1), tail=[]))
