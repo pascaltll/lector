@@ -47,7 +47,7 @@ function M.check(w, opts)
     end
     -- nada que no se conozca: ni en la nube, ni en las Boox, ni a medias
     for key in pairs(serverKeys) do
-        if not model.alive[key] and model.dead[key] ~= "boox" then fail("en la nube hay «%s», que nadie añadió o que se borró", key) end
+        if not model.alive[key] and model.dead[key] ~= "boox" and not (opts.allowConflicts and key:find("(conflicto", 1, true)) then fail("en la nube hay «%s», que nadie añadió o que se borró", key) end
     end
     for path in pairs(w.server.files) do
         if path:match("%(conflicto") and not opts.allowConflicts then fail("copia de conflicto inesperada: %s", path) end
@@ -135,6 +135,29 @@ function M.check(w, opts)
                 end
             end
         end
+    end
+    -- reposo: con todo asentado, otra ronda no debe cambiar nada en la nube (el catálogo sí se reescribe en cada
+    -- sincronización para anotar `updated`/`updated_by`; eso no cuenta como cambio)
+    if opts.idempotent ~= false then
+        local function view()
+            local out = {}
+            for path, f in pairs(w.server.files) do
+                local data = f.data
+                if path:match("biblioteca%.json$") then
+                    local ok, c = pcall(World.json.decode, data)
+                    if ok and type(c) == "table" then c.updated, c.updated_by = nil, nil; data = World.json.encode(c) end
+                end
+                if not path:match("%.anterior$") and not path:match("/%.catalogo/") then out[path] = data end
+            end
+            return out
+        end
+        local before = view()
+        for _, d in ipairs(participating) do d:sync(laptop and "auto" or "manual:libros"); if not laptop then d:sync("manual:estudio") end end
+        local after, changed = view(), {}
+        for path, data in pairs(after) do if before[path] ~= data then changed[#changed + 1] = path end end
+        for path in pairs(before) do if after[path] == nil then changed[#changed + 1] = path end end
+        table.sort(changed)
+        if #changed > 0 then fail("no hay reposo: otra ronda cambió la nube (%s)", table.concat(changed, ", ")) end
     end
     return bad
 end

@@ -161,6 +161,11 @@ cortada, 412 por otra Boox escribiendo en medio, wifi apagado, laptop apagada).
   a partir del JSON que escribe `simulacion.lua` cuando existe `PANEL_JSON`. Los escenarios con nombre no tienen
   lista de acciones (están en `sim/escenarios.lua`); las semillas sí.
 
+- **Pruebas de las pruebas:** `python3 -I tests/sync/mutantes.py [filtro]` rompe a propósito 15 piezas del plugin
+  (una por una, restaurando con git) y exige que la simulación lo note. Un mutante que «sobrevive» es un hueco
+  en las pruebas. Hoy se detectan los 15. Si cambias esas líneas, actualiza la lista en el script. Tarda ~8 min.
+- Invariante de reposo: con todo asentado, otra ronda de sincronización no debe cambiar nada en la nube.
+
 Errores reales que encontró (ya corregidos): subrayados de dos Boox sobre el mismo PDF se pisaban (ahora cada
 elemento lleva `by`), un 200 con HTML al listar la nube se tomaba por «nube vacía», y un «restaurar» viejo
 cancelaba un «borrar de todos» más nuevo de otra Boox (ahora `restore` lleva la hora de la lápida vista).

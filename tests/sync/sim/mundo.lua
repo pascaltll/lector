@@ -98,12 +98,17 @@ function Server:handle(r)
         if not f then return reply(404) end
         local h = {}
         if self.etags and isCatalog then h.etag = f.etag end
-        if W.truncate and W.truncate(path) then
+        local cut = W.truncate and W.truncate(path)
+        if cut == "silencio" then
+            r.sink(f.data:sub(1, math.floor(#f.data / 2)))
+            return reply(200, "") -- termina «bien» pero con menos bytes de los anunciados
+        elseif cut then
             r.sink(f.data:sub(1, math.floor(#f.data / 2)))
             return nil, "closed" -- se cortó a medias
         end
         return reply(200, f.data, h)
     elseif method == "PUT" then
+        W.puts = (W.puts or 0) + 1
         local chunks = {}
         if r.source then while true do local c = r.source(); if not c then break end chunks[#chunks + 1] = c end end
         local body = table.concat(chunks)
