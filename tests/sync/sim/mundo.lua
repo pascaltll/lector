@@ -200,6 +200,18 @@ local function realBackend(w)
     return server
 end
 
+-- la laptop REAL: ejecuta removed.js del plugin de Obsidian (ver real/laptop.mjs)
+local function bridge(w, op, ...)
+    local here = (debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$") or ".")
+    local args = {}
+    for _, a in ipairs({ ... }) do args[#args + 1] = "'" .. a:gsub("'", "'\\''") .. "'" end
+    local h = io.popen("node '" .. here .. "/../real/laptop.mjs' '" .. w.server.root .. "' " .. math.floor(w.now) .. " " .. op .. " " .. table.concat(args, " ") .. " 2>&1")
+    local out = h:read("*a"); h:close()
+    local ok, res = pcall(json.decode, out:match("({.*})%s*$") or "{}")
+    if not ok then error("laptop real: " .. out, 0) end
+    return res
+end
+
 -- una petición HTTP de verdad (curl) con la interfaz de socket.http.request
 local function realRequest(w, r)
     local port = w.server.port
@@ -340,7 +352,7 @@ function World.new(opts)
     if opts.backend == "real" then
         local server, err = realBackend(w)
         if not server then error("backend real: " .. tostring(err), 0) end
-        w.server, w.real = server, true
+        w.server, w.real, w._bridge = server, true, bridge
     end
     installStubs()
     for _, name in ipairs({ "biblioteca_cloud", "biblioteca_cloud_dav", "biblioteca_catalog", "biblioteca_removed", "biblioteca_progress",
@@ -575,6 +587,7 @@ end
 -- `restored` de removed.js: al aparecer un archivo se quita su lápida de la laptop y, si la Boox
 -- había hecho «borrar de todos», se avisa en altas.json con la hora de ESA lápida.
 local function restored(self, key)
+    if self.real then return self:bridge("added", key) end
     local q = self:srvJson("quitados.json")
     if q[key] then q[key] = nil; self:srvSet("quitados.json", q) end
     local tomb = (self:srvJson("biblioteca.json").removed or {})[key]
@@ -587,11 +600,13 @@ local function restored(self, key)
     end
 end
 local function tomb(self, key)
+    if self.real then return self:bridge("deleted", key) end
     local q = self:srvJson("quitados.json")
     q[key] = { at = math.floor(self.now) }
     self:srvSet("quitados.json", q)
 end
 
+function World:bridge(op, ...) return self._bridge(self, op, ...) end
 function World:onFileArrived(key)
     self.seen[key] = true
     restored(self, key)
@@ -624,6 +639,7 @@ function World:laptopDeleteOutside(key)
 end
 -- al abrir Obsidian (reconcileBooks)
 function World:laptopOpen()
+    if self.real then local r = self:bridge("open"); return r.count, r.suspicious end
     local current, present = {}, {}
     for _, key in ipairs(self:srvKeys()) do present[key] = true; current[#current + 1] = key end
     local previous = {}
