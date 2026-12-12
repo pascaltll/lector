@@ -100,6 +100,56 @@ end
 require("biblioteca_reader_search")(R)
 require("biblioteca_reader_text")(R)
 
+----------------------------------------------------------------- Información del libro
+-- Solo lo que se sabe (sin «No aplicable»), con el progreso y las notas, en la misma lista que Contenidos.
+local function friendlySize(bytes)
+    local function fmt(n, unit) return (string.format(n >= 100 and "%.0f" or "%.1f", n):gsub("%.", ",") .. " " .. unit) end
+    if bytes >= 1000000 then return fmt(bytes / 1000000, "MB") end
+    if bytes >= 1000 then return fmt(bytes / 1000, "kB") end
+    return bytes .. " bytes"
+end
+
+function R.info(ui, back)
+    local lfs = require("libs/libkoreader-lfs")
+    local doc = ui.document
+    local file = doc.file or ""
+    local props = (ui.doc_settings and ui.doc_settings:readSetting("doc_props")) or {}
+    local ok, p2 = pcall(doc.getProps, doc)
+    if ok and type(p2) == "table" then for key, v in pairs(p2) do if props[key] == nil or props[key] == "" then props[key] = v end end end
+    local name = file:match("([^/]+)$") or file
+    local folder = file:match("^(.*)/[^/]*$") or ""
+    local ext = (name:match("%.(%w+)$") or ""):upper()
+    local items = {}
+    local function add(label, value) if value and tostring(value):gsub("%s+", "") ~= "" then items[#items + 1] = { text = tostring(value), sub = label } end end
+    local function clean(v) return type(v) == "string" and v:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "") or nil end
+    add("TÍTULO", clean(props.display_title) or clean(props.title) or name:gsub("%.%w+$", ""))
+    add("AUTOR", clean(props.authors) and props.authors:gsub("\n", ", "))
+    add("SERIE", clean(props.series) and (props.series_index and (props.series .. " · " .. props.series_index) or props.series))
+    add("IDIOMA", clean(props.language))
+    add("PALABRAS CLAVE", clean(props.keywords) and props.keywords:gsub("\n", ", "))
+    local total = doc:getPageCount() or 0
+    if total > 0 then
+        local cur = ui:getCurrentPage() or 1
+        local pct = math.floor(cur / total * 100 + 0.5)
+        add("PROGRESO", "Página " .. cur .. " de " .. total .. "  ·  " .. pct .. " %")
+    end
+    local chapter
+    if ui.toc then pcall(function() chapter = ui.toc:getTocTitleByPage(ui:getCurrentPage()) end) end
+    add("CAPÍTULO ACTUAL", clean(chapter))
+    local notes = ui.annotation and ui.annotation.annotations and #ui.annotation.annotations or 0
+    add("NOTAS Y SUBRAYADOS", notes > 0 and tostring(notes) or "Ninguna todavía")
+    add("FORMATO", ext)
+    local at = lfs.attributes(file)
+    if at then
+        add("TAMAÑO", friendlySize(at.size or 0))
+        add("MODIFICADO", os.date("%d/%m/%Y  %H:%M", at.modification))
+    end
+    add("ARCHIVO", name)
+    add("CARPETA", folder:gsub("^/storage/emulated/0/", ""):gsub("^/sdcard/", ""))
+    R.list({ title = "INFORMACIÓN DEL LIBRO", items = items, on_back = back, compact = true,
+        footer = "Solo se muestra lo que el archivo trae." }, nil)
+end
+
 ----------------------------------------------------------------- Más opciones
 function R.moreSheet(ui)
     local dlg
@@ -112,7 +162,9 @@ function R.moreSheet(ui)
             UIManager:nextTick(function() require("biblioteca_options").show(ui) end)
         end } },
         { { text = "Poner o quitar marcador aquí", callback = ev("ToggleBookmark") } },
-        { { text = "Información del libro", callback = ev("ShowBookInfo") } },
+        { { text = "Información del libro", callback = function()
+            UIManager:nextTick(function() R.info(ui, function() R.moreSheet(ui) end) end)
+        end } },
         { { text = "Cerrar", callback = function() end } },
     }
     dlg = Dialogs.Sheet:new{ title = "Más opciones", buttons = buttons }
