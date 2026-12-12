@@ -1,0 +1,477 @@
+{
+ "meta": {
+  "version": "1.3.0",
+  "commit": "a6d629e",
+  "branch": "dev",
+  "dirty": false,
+  "date": "2026-12-12T13:44:06",
+  "mode": "completo",
+  "seeds": 300
+ },
+ "summary": {
+  "passed": true,
+  "checks": 437,
+  "checks_ok": 437,
+  "suites": 10
+ },
+ "suites": [
+  {
+   "id": "globales",
+   "label": "Nombres sin definir",
+   "what": "Lua no avisa de una variable mal escrita hasta que se ejecuta esa línea; esto las busca en los 63 archivos.",
+   "passed": true,
+   "ok": 1,
+   "bad": 0,
+   "seconds": 0.9,
+   "tail": [
+    "globales: 63 archivos, todos los nombres definidos"
+   ]
+  },
+  {
+   "id": "cargar",
+   "label": "Módulos cargan",
+   "what": "Cada módulo del plugin se carga con dependencias de mentira: detecta errores de sintaxis y requires rotos.",
+   "passed": true,
+   "ok": 1,
+   "bad": 0,
+   "seconds": 0.1,
+   "tail": [
+    "módulos: 62  fallan: 0  funciones exportadas: 248"
+   ]
+  },
+  {
+   "id": "opds",
+   "label": "OPDS (catálogos)",
+   "what": "Lectura de catálogos OPDS (Komga, Kavita, Calibre): carpetas, portadas, progreso.",
+   "passed": true,
+   "ok": 12,
+   "bad": 0,
+   "seconds": 0.1,
+   "tail": [
+    "OK: Calibre real (3 libros, descarga y portada absolutas)",
+    "OK: streaming PSE de Kavita (6 páginas, Pagina de prueba - Issue #1)",
+    "OK: streaming PSE de Komga (6 páginas)",
+    "OK: explorar (carpetas con título, página siguiente)",
+    "OK: Komga real (series → libros, autor sin repetir, sinopsis falsa descartada)",
+    "OK: miniaturas de carpetas y progreso de Komga"
+   ]
+  },
+  {
+   "id": "sync_lapidas",
+   "label": "Sincronización · lapidas",
+   "what": "Dos Boox y la laptop sobre un servidor WebDAV de verdad (python): lapidas",
+   "passed": true,
+   "ok": 22,
+   "bad": 0,
+   "seconds": 1.8,
+   "tail": []
+  },
+  {
+   "id": "sync_progreso",
+   "label": "Sincronización · progreso",
+   "what": "Dos Boox y la laptop sobre un servidor WebDAV de verdad (python): progreso",
+   "passed": true,
+   "ok": 14,
+   "bad": 0,
+   "seconds": 1.8,
+   "tail": []
+  },
+  {
+   "id": "sync_carrera",
+   "label": "Sincronización · carrera",
+   "what": "Dos Boox y la laptop sobre un servidor WebDAV de verdad (python): carrera",
+   "passed": true,
+   "ok": 8,
+   "bad": 0,
+   "seconds": 1.8,
+   "tail": []
+  },
+  {
+   "id": "sync_fallos",
+   "label": "Sincronización · fallos",
+   "what": "Dos Boox y la laptop sobre un servidor WebDAV de verdad (python): fallos",
+   "passed": true,
+   "ok": 28,
+   "bad": 0,
+   "seconds": 1.8,
+   "tail": []
+  },
+  {
+   "id": "sync_fusión_pura_",
+   "label": "Sincronización · fusión (pura)",
+   "what": "Dos Boox y la laptop sobre un servidor WebDAV de verdad (python): fusión (pura)",
+   "passed": true,
+   "ok": 0,
+   "bad": 0,
+   "seconds": 1.8,
+   "tail": []
+  },
+  {
+   "id": "sync_sin_etag",
+   "label": "Sincronización · sin ETag",
+   "what": "Dos Boox y la laptop sobre un servidor WebDAV de verdad (python): sin ETag",
+   "passed": true,
+   "ok": 1,
+   "bad": 0,
+   "seconds": 1.8,
+   "tail": []
+  }
+ ],
+ "simulation": {
+  "passed": true,
+  "scenarios": 50,
+  "scenarios_ok": 50,
+  "seeds": 300,
+  "seeds_ok": 300,
+  "requests": 289720,
+  "seconds": 321.2
+ },
+ "mutants": {
+  "killed": 15,
+  "total": 15,
+  "survivors": [],
+  "seconds": 704.3
+ },
+ "metrics": {
+  "rendimiento": [
+   {
+    "id": "primera_sync_peticiones_10",
+    "label": "Primera sincronización con 10 libros y 5 de estudio",
+    "lower": true,
+    "unit": "peticiones",
+    "value": 43
+   },
+   {
+    "id": "primera_sync_ms_10",
+    "label": "Tiempo de CPU de esa sincronización (orientativo)",
+    "lower": true,
+    "unit": "ms CPU",
+    "value": 7
+   },
+   {
+    "id": "bajada_peticiones_10",
+    "label": "Otra Boox baja todo (15 archivos)",
+    "lower": true,
+    "unit": "peticiones",
+    "value": 43
+   },
+   {
+    "id": "reposo_peticiones_10",
+    "label": "Sincronización sin cambios con 15 archivos",
+    "lower": true,
+    "unit": "peticiones",
+    "value": 28
+   },
+   {
+    "id": "un_cambio_peticiones_10",
+    "label": "Sincronización tras leer un libro (15 archivos)",
+    "lower": true,
+    "unit": "peticiones",
+    "value": 28
+   },
+   {
+    "id": "primera_sync_peticiones_50",
+    "label": "Primera sincronización con 50 libros y 25 de estudio",
+    "lower": true,
+    "unit": "peticiones",
+    "value": 103
+   },
+   {
+    "id": "primera_sync_ms_50",
+    "label": "Tiempo de CPU de esa sincronización (orientativo)",
+    "lower": true,
+    "unit": "ms CPU",
+    "value": 27
+   },
+   {
+    "id": "bajada_peticiones_50",
+    "label": "Otra Boox baja todo (75 archivos)",
+    "lower": true,
+    "unit": "peticiones",
+    "value": 103
+   },
+   {
+    "id": "reposo_peticiones_50",
+    "label": "Sincronización sin cambios con 75 archivos",
+    "lower": true,
+    "unit": "peticiones",
+    "value": 28
+   },
+   {
+    "id": "un_cambio_peticiones_50",
+    "label": "Sincronización tras leer un libro (75 archivos)",
+    "lower": true,
+    "unit": "peticiones",
+    "value": 28
+   },
+   {
+    "id": "primera_sync_peticiones_200",
+    "label": "Primera sincronización con 200 libros y 100 de estudio",
+    "lower": true,
+    "unit": "peticiones",
+    "value": 328
+   },
+   {
+    "id": "primera_sync_ms_200",
+    "label": "Tiempo de CPU de esa sincronización (orientativo)",
+    "lower": true,
+    "unit": "ms CPU",
+    "value": 225
+   },
+   {
+    "id": "bajada_peticiones_200",
+    "label": "Otra Boox baja todo (300 archivos)",
+    "lower": true,
+    "unit": "peticiones",
+    "value": 328
+   },
+   {
+    "id": "reposo_peticiones_200",
+    "label": "Sincronización sin cambios con 300 archivos",
+    "lower": true,
+    "unit": "peticiones",
+    "value": 28
+   },
+   {
+    "id": "un_cambio_peticiones_200",
+    "label": "Sincronización tras leer un libro (300 archivos)",
+    "lower": true,
+    "unit": "peticiones",
+    "value": 28
+   },
+   {
+    "id": "catalogo_bytes_200",
+    "label": "Tamaño del catálogo con 300 archivos",
+    "lower": true,
+    "unit": "bytes",
+    "value": 20392
+   },
+   {
+    "id": "fusion_ms_200",
+    "label": "Fusionar dos catálogos de 300 archivos (orientativo)",
+    "lower": true,
+    "unit": "ms CPU (20 fusiones)",
+    "value": 10
+   },
+   {
+    "id": "json_ms_200",
+    "label": "Leer y escribir ese catálogo (JSON de pruebas; orientativo)",
+    "lower": true,
+    "unit": "ms CPU (20 vueltas)",
+    "value": 98
+   },
+   {
+    "id": "metadatos_bytes_200",
+    "label": "Archivos de control en la nube (sin libros)",
+    "lower": true,
+    "unit": "bytes",
+    "value": 40695
+   },
+   {
+    "id": "ronda_3_boox_peticiones",
+    "label": "Ronda de 3 Boox tras un cambio (media de 5)",
+    "lower": true,
+    "unit": "peticiones",
+    "value": 84
+   },
+   {
+    "id": "carga_modulos_ms",
+    "label": "Cargar los módulos de sincronización (orientativo)",
+    "lower": true,
+    "unit": "ms CPU",
+    "value": 1
+   }
+  ],
+  "usabilidad": [
+   {
+    "id": "mensajes_error",
+    "label": "Mensajes de error escritos a mano que puede ver la persona",
+    "lower": false,
+    "unit": "mensajes",
+    "value": 25
+   },
+   {
+    "id": "mensajes_en_ingles",
+    "label": "…de ellos en inglés",
+    "lower": true,
+    "unit": "mensajes",
+    "value": 0
+   },
+   {
+    "id": "mensajes_con_jerga",
+    "label": "…de ellos con jerga técnica (nil, traceback…)",
+    "lower": true,
+    "unit": "mensajes",
+    "value": 0
+   },
+   {
+    "id": "textos_ui",
+    "label": "Textos de interfaz revisados",
+    "lower": false,
+    "unit": "textos",
+    "value": 123
+   },
+   {
+    "id": "textos_largos",
+    "label": "Textos de más de 40 caracteres (difíciles en e-ink)",
+    "lower": true,
+    "unit": "textos",
+    "value": 8
+   },
+   {
+    "id": "suspensivos_mezclados",
+    "label": "Textos con el estilo de «...» minoritario (mezcla con «…»)",
+    "lower": true,
+    "unit": "textos",
+    "value": 0
+   }
+  ],
+  "codigo": [
+   {
+    "id": "plugin_archivos",
+    "value": 63,
+    "unit": "archivos",
+    "label": "Archivos del plugin Biblioteca",
+    "lower": false
+   },
+   {
+    "id": "plugin_lineas",
+    "value": 10887,
+    "unit": "líneas",
+    "label": "Líneas de Lua del plugin",
+    "lower": true
+   },
+   {
+    "id": "plugin_mayor",
+    "value": 434,
+    "unit": "líneas",
+    "label": "Archivo más grande del plugin (biblioteca_opds.lua)",
+    "lower": true
+   },
+   {
+    "id": "plugin_medio",
+    "value": 173,
+    "unit": "líneas",
+    "label": "Tamaño medio de archivo",
+    "lower": true
+   },
+   {
+    "id": "tests_lineas",
+    "value": 3148,
+    "unit": "líneas",
+    "label": "Líneas de pruebas y herramientas de prueba",
+    "lower": false
+   },
+   {
+    "id": "tests_proporcion",
+    "value": 0.29,
+    "unit": "pruebas/código",
+    "label": "Líneas de prueba por línea de plugin",
+    "lower": false
+   },
+   {
+    "id": "docs_archivos",
+    "value": 7,
+    "unit": "archivos",
+    "label": "Documentos en docs/",
+    "lower": false
+   },
+   {
+    "id": "apk_mb",
+    "value": 26.2,
+    "unit": "MB",
+    "label": "Tamaño del último APK compilado (lector-1.3.0.apk)",
+    "lower": true
+   }
+  ],
+  "dispositivo": [
+   {
+    "id": "arranque_ms",
+    "value": 350,
+    "unit": "ms",
+    "label": "Arranque en frío de la app (mediana de 3, GoColor7)",
+    "lower": true
+   },
+   {
+    "id": "memoria_mb",
+    "value": 32,
+    "unit": "MB",
+    "label": "Memoria (PSS) con la app recién abierta",
+    "lower": true
+   }
+  ]
+ },
+ "findings": [
+  {
+   "file": "biblioteca_browse.lua",
+   "kind": "texto largo (>40)",
+   "line": 37,
+   "text": "Añade un catálogo en Ajustes › Mis catálogos."
+  },
+  {
+   "file": "biblioteca_detail.lua",
+   "kind": "texto largo (>40)",
+   "line": 238,
+   "text": "Espera a que termine la descarga en curso."
+  },
+  {
+   "file": "biblioteca_settings_cloud.lua",
+   "kind": "texto largo (>40)",
+   "line": 52,
+   "text": "No encontré tu laptop.\\n\\nAbre Obsidian, activa la sincronización y comprueba que ambos estén en la misma Wi-Fi."
+  },
+  {
+   "file": "biblioteca_settings.lua",
+   "kind": "texto largo (>40)",
+   "line": 114,
+   "text": "¿Borrar las portadas guardadas?\\n\\nSe vuelven a descargar cuando hagan falta."
+  },
+  {
+   "file": "biblioteca_settings.lua",
+   "kind": "texto largo (>40)",
+   "line": 125,
+   "text": "Biblioteca\\n\\nBusca y descarga libros y documentos de fuentes legales: Project Gutenberg, "
+  },
+  {
+   "file": "biblioteca_settings_screen.lua",
+   "kind": "texto largo (>40)",
+   "line": 33,
+   "text": "Este documento está abierto. Ciérralo primero, o cámbialo desde el menú de KOReader (icono de página)."
+  },
+  {
+   "file": "biblioteca_trash.lua",
+   "kind": "texto largo (>40)",
+   "line": 61,
+   "text": "Se restaurará en la próxima sincronización"
+  },
+  {
+   "file": "biblioteca_ui.lua",
+   "kind": "texto largo (>40)",
+   "line": 242,
+   "text": "Se abre en KOReader\\n\\nEl lector de Boox no respondió: Boox ha "
+  }
+ ],
+ "biggest": [
+  [
+   "biblioteca_opds.lua",
+   434
+  ],
+  [
+   "biblioteca_dialogs.lua",
+   374
+  ],
+  [
+   "main.lua",
+   373
+  ],
+  [
+   "biblioteca_ui.lua",
+   372
+  ],
+  [
+   "biblioteca_sources.lua",
+   371
+  ]
+ ],
+ "device": "GoColor7"
+}

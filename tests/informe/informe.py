@@ -121,6 +121,9 @@ def device_metrics(args):
         serial = found[0] if found else None
     if not serial:
         return None, "No hay dispositivo adb conectado."
+    _, listed, _ = run(["adb", "devices"])
+    if (serial + "\tdevice") not in listed:
+        return None, "El dispositivo %s no responde por adb (¿pantalla apagada o depuración inalámbrica caída?)." % serial
     adb = ["adb", "-s", serial]
     pkg = args.paquete
     model = run(adb + ["shell", "getprop", "ro.product.model"])[1].strip()
@@ -138,6 +141,8 @@ def device_metrics(args):
     def put(id, value, unit, label, lower=True): M.append(dict(id=id, value=value, unit=unit, label=label, lower=lower))
     if times: put("arranque_ms", int(statistics.median(times)), "ms", "Arranque en frío de la app (mediana de %d, %s)" % (len(times), model))
     if pss: put("memoria_mb", round(int(pss.group(1)) / 1024), "MB", "Memoria (PSS) con la app recién abierta")
+    if not M:
+        return None, "No se pudo medir en %s (¿está instalada la app %s?)." % (model or serial, pkg)
     return M, model
 
 
