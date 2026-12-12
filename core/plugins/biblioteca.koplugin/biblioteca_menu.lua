@@ -38,14 +38,14 @@ function Menu.enabled(item)
     return item.enabled ~= false
 end
 
---- Lo que va a la derecha: casilla, opción elegida o «hay más dentro».
+--- Lo que va a la derecha: «hay más dentro» (›) y, si es casilla u opción única, su estado.
+-- Devuelve el texto de la derecha y el control ({ on, radio }) o nil.
 function Menu.mark(item)
     local more = (item.sub_item_table or item.sub_item_table_func) and "›" or nil
     if not item.checked_func and item.checked == nil then return more end
     local on = item.checked
     if item.checked_func then on = item.checked_func() end
-    local box = item.radio and (on and "●" or "○") or (on and "☑" or "☐")
-    return more and (box .. "  " .. more) or box
+    return more, { on = on and true or false, radio = item.radio and true or false }
 end
 
 --- Tocar una opción (`m` es la ventana).
@@ -102,10 +102,23 @@ function Menu.show(ui)
             local rows = {}
             for _, item in ipairs(m and m.item_table or top) do
                 rows[#rows + 1] = {
-                    text = Menu.text(item), right = Menu.mark(item), disabled = not Menu.enabled(item),
+                    text = Menu.text(item), disabled = not Menu.enabled(item),
                     callback = function() Menu.select(m, item) end,
                     hold = function() Menu.hold(m, item) end,
                 }
+                rows[#rows].right, rows[#rows].control = Menu.mark(item)
+            end
+            -- Tres o más casillas seguidas son opciones excluyentes (2, 5, 10 minutos…): círculos, no interruptores.
+            local i = 1
+            while i <= #rows do
+                if rows[i].control then
+                    local j = i
+                    while rows[j + 1] and rows[j + 1].control do j = j + 1 end
+                    if j - i + 1 >= 3 then for n = i, j do rows[n].control.radio = true end end
+                    i = j + 1
+                else
+                    i = i + 1
+                end
             end
             return rows
         end,

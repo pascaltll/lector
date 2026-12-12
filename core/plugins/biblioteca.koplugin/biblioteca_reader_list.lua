@@ -12,6 +12,22 @@ return function(R)
 -- al abrirse muestra la página del elemento marcado como `current`.
 -- Con `keep_open` la lista no se cierra al tocar (menús con niveles): `items` y `title`
 -- pueden ser funciones, y `on_back` decide qué hace «‹ Volver».
+-- Interruptor (casilla) o círculo (opción única) en vez de los símbolos «☐ ☑ ● ○».
+local function control(k, c)
+    local PAPER, ACCENT = k.theme()
+    if c.radio then
+        local d = k.px(28)
+        local dot = c.on and k.box(math.floor(d / 2), math.floor(d / 2), nil, { bg = ACCENT, radius = math.floor(d / 4) }) or nil
+        return k.box(d, d, dot, { border = k.thin(2), border_color = c.on and ACCENT or k.BLACK, radius = math.floor(d / 2),
+            align = "center", valign = "center" })
+    end
+    local W, H, m = k.px(54), k.px(30), k.px(4)
+    local d = H - 2 * m
+    local knob = k.box(d, d, nil, { bg = c.on and k.WHITE or k.BLACK, radius = math.floor(d / 2) })
+    local inner = c.on and k.row(k.gap(W - d - m), knob) or k.row(k.gap(m), knob)
+    return k.box(W, H, inner, { bg = c.on and ACCENT or PAPER, border = c.on and 0 or k.thin(2), radius = math.floor(H / 2), valign = "center" })
+end
+
 function R.list(o, page)
     local dlg
     local per -- filas por página (se calcula al dibujar)
@@ -56,7 +72,11 @@ function R.list(o, page)
         for i = (page - 1) * per + 1, math.min(#rows, page * per) do
             local it = rows[i]
             local indent = k.px(18) * math.min(4, it.depth or 0)
-            local right = it.right and k.txt(it.right, "sans", 13, { color = k.MUTED }) or nil
+            local right = it.right and k.txt(it.right, it.right == "›" and "sansb" or "sans", it.right == "›" and 18 or 13, { color = k.MUTED }) or nil
+            if it.control then
+                local c = control(k, it.control)
+                right = right and k.row(c, k.hs(14), right) or c
+            end
             local rw = right and right:getSize().w + k.px(12) or 0
             local tw = CW - indent - rw
             local main = k.txt(it.text, it.current and "sansb" or "serif", it.depth and it.depth > 0 and 16 or 17,
