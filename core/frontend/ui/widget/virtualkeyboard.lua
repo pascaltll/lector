@@ -910,14 +910,19 @@ function VirtualKeyboard:_refresh(want_flash, fullscreen)
     end)
 end
 
+-- Lector: `VirtualKeyboard.on_visible(true|false)` (lo pone el plugin Biblioteca) avisa de que hay un teclado en
+-- pantalla o ya no. Mientras se escribe, cada tecla repinta: la Boox puede usar entonces un refresco rápido
+-- (medido: ~130 ms por tecla frente a ~220 ms con el modo normal; ver docs/REFRESCO.md).
 function VirtualKeyboard:onShow()
     self:_refresh(true)
+    if not self.visible and VirtualKeyboard.on_visible then VirtualKeyboard.on_visible(true) end
     self.visible = true
     return true
 end
 
 function VirtualKeyboard:onCloseWidget()
     self:_refresh(true)
+    if self.visible and VirtualKeyboard.on_visible then VirtualKeyboard.on_visible(false) end
     self.visible = false
 end
 

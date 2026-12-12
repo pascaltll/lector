@@ -109,6 +109,8 @@ function Biblioteca:init()
     Sleep.apply(Sleep.style(store))
     UIManager:scheduleIn(20, function() require("biblioteca_update").daily(store) end)
     Boox.install() -- refrescos con limpieza → refresco completo de Boox
+    require("ui/widget/virtualkeyboard").on_visible = Boox.typing -- refresco rápido al escribir
+    require("biblioteca_sonda").run() -- solo desarrollo: ejecuta /sdcard/koreader/sonda.lua si existe
     -- Los avisos, confirmaciones y menús del propio KOReader, con nuestro estilo.
     Dialogs.install(prepareTheme, function() return store:get("restyle_koreader", true) end)
     -- Acción asignable a gestos / atajos (Ajustes → Gestos)

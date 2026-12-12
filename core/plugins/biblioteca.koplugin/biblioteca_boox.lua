@@ -15,6 +15,7 @@ apps, pero desde un hilo nativo sin código Java debajo ART no puede saber quié
 llama y lo permite. Todo va protegido: si algo falla (otro modelo, otra versión
 del sistema), se desactiva y no se vuelve a intentar.
 --]]
+local ffi = require("ffi")
 local logger = require("logger")
 
 local Boox = {}
@@ -23,10 +24,17 @@ local ok_android, android = pcall(require, "android")
 local CLASS = "android/onyx/ViewUpdateHelper"
 local broken = not (ok_android and android and android.jni and android.app)
 
---- Llama a un método estático sin argumentos (firma "()V"). Devuelve true si funcionó.
-local function callStatic(method)
-    if broken then return false end
-    local ok, res, msg = pcall(function()
+-- Clases de Android de Boox (en framework.jar). Todos los métodos que usamos son estáticos.
+local VIEW_UPDATE = "android/onyx/ViewUpdateHelper"   -- modos de refresco al momento
+local EINK_HELPER = "android/onyx/optimization/EInkHelper" -- configuración de refresco por app
+
+--- Llama a un método estático. `sig` es la firma JNI, p. ej. "()V", "(I)V", "(Z)V", "()I".
+-- Argumentos: enteros o booleanos. Devuelve `true, valor` si funcionó (valor solo para I/Z)
+-- o `false, motivo`. Un fallo desactiva todo el módulo (otro modelo, otra versión del sistema).
+local function call(class, method, sig, ...)
+    if broken then return false, "no disponible" end
+    local args = { ... }
+    local ok, res, val = pcall(function()
         return android.jni:context(android.app.activity.vm, function(jni)
             local env = jni.env
             local function failed()
@@ -36,27 +44,88 @@ local function callStatic(method)
                 end
                 return false
             end
-            local cls = env[0].FindClass(env, CLASS)
-            if failed() or cls == nil then return false, "no existe " .. CLASS end
-            local mid = env[0].GetStaticMethodID(env, cls, method, "()V")
+            local cls = env[0].FindClass(env, class)
+            if failed() or cls == nil then return false, "no existe " .. class end
+            local mid = env[0].GetStaticMethodID(env, cls, method, sig)
             if failed() or mid == nil then
                 env[0].DeleteLocalRef(env, cls)
-                return false, "no existe " .. method
+                return false, "no existe " .. method .. sig
             end
-            env[0].CallStaticVoidMethod(env, cls, mid)
+            -- JNI espera `int`: en una llamada variádica LuaJIT pasaría un número de Lua como
+            -- `double`, así que hay que envolverlo (y los booleanos van como 0/1).
+            for i, v in ipairs(args) do
+                if type(v) == "boolean" then v = v and 1 or 0 end
+                args[i] = ffi.new("int", v)
+            end
+            local ret = sig:sub(-1)
+            local out
+            if ret == "V" then env[0].CallStaticVoidMethod(env, cls, mid, unpack(args))
+            elseif ret == "I" then out = tonumber(env[0].CallStaticIntMethod(env, cls, mid, unpack(args)))
+            elseif ret == "Z" then out = env[0].CallStaticBooleanMethod(env, cls, mid, unpack(args)) ~= 0
+            else env[0].DeleteLocalRef(env, cls); return false, "retorno no soportado: " .. ret end
             local err = failed()
             env[0].DeleteLocalRef(env, cls)
             if err then return false, method .. " lanzó una excepción" end
-            return true
+            return true, out
         end)
     end)
-    if ok and res then return true end
+    if ok and res then return true, val end
     broken = true
-    logger.warn("Biblioteca: refresco de Boox no disponible:", ok and msg or res)
-    return false
+    logger.warn("Biblioteca: refresco de Boox no disponible:", ok and val or res)
+    return false, ok and val or res
 end
 
---- ¿Se puede limpiar la pantalla con el sistema de Boox?
+--- Lee una constante entera estática (p. ej. ViewUpdateHelper.UI_REGAL_MODE). nil si no existe.
+local function constant(class, field)
+    if broken then return nil end
+    local ok, res = pcall(function()
+        return android.jni:context(android.app.activity.vm, function(jni)
+            local env = jni.env
+            local cls = env[0].FindClass(env, class)
+            if cls == nil or env[0].ExceptionCheck(env) ~= 0 then env[0].ExceptionClear(env); return nil end
+            local id = env[0].GetStaticFieldID(env, cls, field, "I")
+            if id == nil or env[0].ExceptionCheck(env) ~= 0 then
+                env[0].ExceptionClear(env); env[0].DeleteLocalRef(env, cls); return nil
+            end
+            local v = tonumber(env[0].GetStaticIntField(env, cls, id))
+            env[0].DeleteLocalRef(env, cls)
+            return v
+        end)
+    end)
+    return ok and res or nil
+end
+
+Boox.call, Boox.constant = call, constant
+local backend = { call = call, constant = constant } -- las pruebas lo cambian (Boox._backend)
+Boox._backend = backend
+Boox.VIEW_UPDATE, Boox.EINK_HELPER = VIEW_UPDATE, EINK_HELPER
+
+local function callStatic(method) return call(VIEW_UPDATE, method, "()V") end
+
+--- Refresco rápido mientras se escribe (teclado en pantalla).
+-- Medido en la Go Color 7 (docs/REFRESCO.md): con el modo normal cada tecla llega al panel con la
+-- onda 16 (~220 ms); con DU (UI_DU_MODE) llega con la onda 1 (~130 ms). DU es blanco y negro de
+-- baja calidad: solo se usa con el teclado, nunca al leer ni con portadas. `applyTransientUpdate`
+-- afecta a toda la app hasta `clearTransientUpdate`, así que se lleva la cuenta de cuántos
+-- teclados hay abiertos y solo se cambia al pasar de 0 a 1 y de 1 a 0.
+local typing = 0
+local function typingMode()
+    return backend.constant(VIEW_UPDATE, "UI_DU_MODE") or 1 -- 1 es el valor de Onyx; por si no se pudiera leer
+end
+
+--- `true` al abrirse un teclado, `false` al cerrarse. Devuelve si el modo rápido está activo.
+function Boox.typing(visible)
+    local before = typing
+    typing = math.max(0, typing + (visible and 1 or -1))
+    if before == 0 and typing == 1 then
+        backend.call(VIEW_UPDATE, "applyTransientUpdate", "(I)V", typingMode())
+    elseif before == 1 and typing == 0 then
+        backend.call(VIEW_UPDATE, "clearTransientUpdate", "(Z)V", true)
+    end
+    return typing > 0
+end
+
+function Boox.typingActive() return typing > 0 end
 
 --- Limpia la pantalla entera (refresco completo de Boox). Devuelve true si se pudo.
 function Boox.clean()
