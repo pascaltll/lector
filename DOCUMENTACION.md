@@ -497,6 +497,23 @@ Solo `MultiInputDialog` (datos de la nube) sigue siendo el de KOReader.
 
 ---
 
+### 3.10 Integración con el núcleo de KOReader (`core/`)
+
+`core/` es nuestro: lo que es de la interfaz general se cambia ahí, no con parches en caliente desde
+el plugin. Plan completo y orden: `docs/INTEGRACION_KOREADER.md`. Lo ya hecho:
+
+| Cambio | Dónde | Para qué |
+|---|---|---|
+| Gancho `FileManager.on_shown(fm)` | `core/frontend/apps/filemanager/filemanager.lua` (`showFiles`) | Se llama justo después de mostrar el explorador, en la misma llamada. Biblioteca (`main.lua`) se pone encima ahí, antes de que se pinte nada: no se ve la lista de archivos al arrancar ni al cerrar un libro |
+| Avisos de espera (`Dialogs.Wait`) | `biblioteca_dialogs.lua` | «Abriendo…», «Conectando…»: píldora de acento sobre la barra, no cierra con cualquier toque. `Alert:new` la usa solo si el texto es una línea que acaba en «…» |
+| Controles de las listas | `biblioteca_reader_list.lua` (`control`) | Interruptor para casillas y círculo para opciones únicas (tres o más casillas seguidas = excluyentes, ver `biblioteca_menu.lua`) |
+| Información del libro | `biblioteca_reader.lua` (`R.info`) | Ficha propia, solo con datos conocidos |
+| Ajustes de página | `biblioteca_options.lua` (`optionBlock`) | Nombre en serif, valor actual a la derecha, ayuda en botón redondo |
+
+**Regla de trabajo:** todo cambio lleva comentarios en español que expliquen el *porqué* (no solo el
+qué), y se anota aquí y en el documento de `docs/` que corresponda. Un cambio en `core/frontend` exige
+compilar el APK (`app/compilar.sh dev`); uno en el plugin se prueba con `./koplugin.sh`.
+
 ## 4. La nube (WebDAV)
 
 ### 4.1 Cómo se guardan los libros

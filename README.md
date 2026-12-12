@@ -13,3 +13,5 @@ y se desarrolla por separado. El código está en `core/`; gracias a sus autores
 - Cómo se desarrolla y publica: [docs/FLUJO.md](docs/FLUJO.md).
 
 Licencia AGPL-3.0, la misma de KOReader.
+
+Cómo se integra con el código de KOReader: [docs/INTEGRACION_KOREADER.md](docs/INTEGRACION_KOREADER.md) y §3.10 de [DOCUMENTACION.md](DOCUMENTACION.md).
