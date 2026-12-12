@@ -127,3 +127,12 @@ Límite: en una fusión donde dos dispositivos cambian la **misma** lista de sub
 6. Verificación en la Boox con la laptop real.
 
 Compatibilidad: el formato nuevo debe leer el catálogo viejo (`version = 1`) y migrarlo al primer uso; el plugin de Obsidian necesita el cambio correspondiente (lápidas, `meta/`, papelera).
+
+## Robustez (arreglos de diciembre de 2026)
+
+- **Leer el catálogo:** solo un 404 significa «todavía no existe». Cualquier otro fallo (503, 429, JSON cortado) detiene la sincronización sin escribir nada; antes se tomaba por «catálogo vacío» y se escribía encima del de verdad. Lo mismo vale para los JSON de la laptop (`quitados.json`, `laptop.json`…): un fallo de lectura ya no equivale a «vacío».
+- **«Por leer»** (`queue`, un arreglo) se fusiona por `key`, no por posición.
+- **Descargas:** van a `.part`, se comprueba el tamaño anunciado y ante cualquier corte no queda nada a medias. Las copias `nombre (conflicto …).ext` que guarda la laptop no se bajan como libros.
+- **Una sección no tira a la otra:** `estudio` y `libros` devuelven su resultado por separado.
+- **Lápida que revive:** si en la laptop borras un libro con lápida de la Boox y luego lo vuelves a poner, la laptop escribe `altas.json` (`{clave: {tomb_at}}`, con la hora de **esa** lápida); si coincide con la del catálogo, la Boox la quita y baja el libro (`Removed.revive`).
+- Pruebas: `tests/sync/fallos.lua`.
