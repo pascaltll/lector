@@ -1489,7 +1489,10 @@ function ReaderHighlight:removeFromHighlightDialog(idx)
     return button
 end
 
+-- Lector: `self.skin.menu(self, index)` (lo pone el plugin Biblioteca) puede atender esta llamada con nuestro diseño;
+-- si no existe o devuelve false/nil, sigue la lógica original de KOReader.
 function ReaderHighlight:onShowHighlightMenu(index)
+    if self.skin and self.skin.menu and self.skin.menu(self, index) then return end
     if not self.selected_text then
         return
     end

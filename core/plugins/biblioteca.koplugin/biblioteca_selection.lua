@@ -173,14 +173,14 @@ function S.install(ui, prepare, enabled)
     local hl = ui.highlight
     if hl and not hl._biblioteca_menu then
         hl._biblioteca_menu = true
-        local orig = hl.onShowHighlightMenu
-        hl.onShowHighlightMenu = function(self, index)
-            if self.selected_text and enabled() then
-                local ok, err = pcall(function() prepare(); menu(self, index) end)
-                if ok then return end
-                logger.warn("Biblioteca: menú de selección:", err)
-            end
-            return orig(self, index)
+        -- El núcleo (readerhighlight.lua) consulta `skin.menu`; false = menú de KOReader.
+        hl.skin = hl.skin or {}
+        hl.skin.menu = function(self, index)
+            if not (self.selected_text and enabled()) then return false end
+            local ok, err = pcall(function() prepare(); menu(self, index) end)
+            if ok then return true end
+            logger.warn("Biblioteca: menú de selección:", err)
+            return false
         end
     end
     -- Diccionario y Wikipedia en nuestra tarjeta. Los enlaces dentro de una definición
@@ -188,18 +188,17 @@ function S.install(ui, prepare, enabled)
     for _, rd in pairs({ ui.dictionary, ui.wikipedia }) do
         if not rd._biblioteca_card then
             rd._biblioteca_card = true
-            local orig = rd.showDict
-            rd.showDict = function(self, word, results, boxes, link, close_callback)
-                if enabled() and results and results[1] and not link then
-                    local ok, err = pcall(function()
-                        prepare()
-                        self:dismissLookupInfo()
-                        S.dictionary(self, word, results, close_callback)
-                    end)
-                    if ok then return end
-                    logger.warn("Biblioteca: ficha del diccionario:", err)
-                end
-                return orig(self, word, results, boxes, link, close_callback)
+            rd.skin = rd.skin or {}
+            rd.skin.card = function(self, word, results, boxes, link, close_callback)
+                if not (enabled() and results and results[1] and not link) then return false end
+                local ok, err = pcall(function()
+                    prepare()
+                    self:dismissLookupInfo()
+                    S.dictionary(self, word, results, close_callback)
+                end)
+                if ok then return true end
+                logger.warn("Biblioteca: ficha del diccionario:", err)
+                return false
             end
         end
     end

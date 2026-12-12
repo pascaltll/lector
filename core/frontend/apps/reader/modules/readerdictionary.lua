@@ -1507,7 +1507,10 @@ function ReaderDictionary:stardictLookup(word, dict_names, fuzzy_search, boxes, 
     self:showDict(word, tidyMarkup(results), boxes, link, dict_close_callback)
 end
 
+-- Lector: `self.skin.card(self, word, results, boxes, link, close_cb)` (lo pone el plugin Biblioteca) puede atender esta llamada con nuestro diseño;
+-- si no existe o devuelve false/nil, sigue la lógica original de KOReader.
 function ReaderDictionary:showDict(word, results, boxes, link, dict_close_callback)
+    if self.skin and self.skin.card and self.skin.card(self, word, results, boxes, link, dict_close_callback) then return end
     if results and results[1] then
         logger.dbg("showing quick lookup window", #DictQuickLookup.window_list+1, ":", word, results)
         self.dict_window = DictQuickLookup:new{

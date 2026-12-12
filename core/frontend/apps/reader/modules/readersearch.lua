@@ -705,7 +705,10 @@ function ReaderSearch:findAllText(search_text)
     end
 end
 
+-- Lector: `self.skin.results(self, not_cached)` (lo pone el plugin Biblioteca) puede atender esta llamada con nuestro diseño;
+-- si no existe o devuelve false/nil, sigue la lógica original de KOReader.
 function ReaderSearch:onShowFindAllResults(not_cached)
+    if self.skin and self.skin.results and self.skin.results(self, not_cached) then return end
     if not self.last_search_hash or (not not_cached and self.findall_results == nil) then
         -- no cached results, show input dialog
         self:onShowFulltextSearchInput()
@@ -870,7 +873,10 @@ function ReaderSearch:showAllResultsMenuDialog()
     UIManager:show(button_dialog)
 end
 
+-- Lector: `self.skin.goto_item(self, index)` (lo pone el plugin Biblioteca) puede atender esta llamada con nuestro diseño;
+-- si no existe o devuelve false/nil, sigue la lógica original de KOReader.
 function ReaderSearch:gotoResultsItem(index)
+    if self.skin and self.skin.goto_item and self.skin.goto_item(self, index) then return end
     local item = self.result_menu.item_table[index]
     if self.ui.rolling then
         self.ui.link:addCurrentLocationToStack()

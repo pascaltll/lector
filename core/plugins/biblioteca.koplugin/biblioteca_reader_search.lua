@@ -116,11 +116,10 @@ function R.hookSearch(ui, enabled)
     local s = ui.search
     if not s or s._biblioteca then return end
     s._biblioteca = true
-    local orig = s.onShowFindAllResults
-    s.onShowFindAllResults = function(self, not_cached)
-        if not enabled() or not self.last_search_hash or not self.findall_results then
-            return orig(self, not_cached)
-        end
+    -- El núcleo (readersearch.lua) consulta `skin`; devolver false = que siga KOReader.
+    s.skin = s.skin or {}
+    s.skin.results = function(self, not_cached)
+        if not enabled() or not self.last_search_hash or not self.findall_results then return false end
         local results = self.findall_results
         local cur = self.ui:getCurrentPage()
         local pages = {}
@@ -148,21 +147,20 @@ function R.hookSearch(ui, enabled)
         R.list({ title = "«" .. (self.last_search_text or "") .. "» · " .. #items, items = items, compact = true,
             footer = #items == 1 and "1 resultado" or (#items .. " resultados") }, nil)
         self:showErrorNotification(#results)
+        return true
     end
     -- Ir a un resultado: la misma navegación que KOReader, con nuestra barra.
-    local orig_goto = s.gotoResultsItem
-    s.gotoResultsItem = function(self, index)
-        if not enabled() or not self.result_menu or not self.result_menu.item_table then
-            return orig_goto(self, index)
-        end
+    s.skin.goto_item = function(self, index)
+        if not enabled() or not self.result_menu or not self.result_menu.item_table then return false end
         local item = self.result_menu.item_table[index]
-        if not item then return end
+        if not item then return true end
         local ok, err = pcall(showResult, self, item)
         if not ok then
             require("logger").warn("Biblioteca: resultado de búsqueda sin adaptar:", err)
-            return orig_goto(self, index)
+            return false
         end
         resultBar(self, index)
+        return true
     end
 end
 
