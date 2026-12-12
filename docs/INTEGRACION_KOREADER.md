@@ -51,3 +51,6 @@ que `tests/correr.sh` sigue verde.
   (InfoMessage, ConfirmBox, Notification, ButtonDialog) **se quedan** con el mecanismo de `Class.new`:
   mover sus archivos al núcleo no daba ninguna ventaja (las mismas piezas de dibujo viven en el plugin) y
   sí un riesgo de romper los ~90 usos.
+- **Tanda 3 (hecha, con ajuste):** barra de estado con `ReaderFooter.skin` (núcleo). El menú completo y los
+  ajustes de página **no necesitan cambio en el núcleo**: ya leen las tablas de KOReader sin parchear
+  ningún método, y se abren desde nuestro panel, no desde el `TouchMenu`.
