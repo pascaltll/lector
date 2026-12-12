@@ -7,7 +7,8 @@ reserva bajo el texto); aquí solo se cambia cómo se dibuja y qué pasa al toca
     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  (progreso, color del espacio)
     Capítulo LXIII. De lo mal que le avino…          16:20 · 2067 / 2232 · 93 %
 
-Se cambian métodos de *esta* barra (la instancia del libro abierto), no los de KOReader.
+Se le da a *esta* barra (la del libro abierto) un `skin` que el núcleo (readerfooter.lua) respeta; ya no se
+sustituyen sus métodos.
 --]]
 local Device = require("device")
 local Geom = require("ui/geometry")
@@ -60,9 +61,8 @@ function Footer.install(ui, prepare, kit, actions, chosen)
     local k = kit()
     local H = k.px(HEIGHT)
 
-    f.getHeight = function() return H end
-
-    f.paintTo = function(self, bb, x, y)
+    -- Piezas que el núcleo (`ReaderFooter.skin`, ver readerfooter.lua) usa en lugar de las suyas.
+    local function paint(self, bb, x, y)
         prepare()
         k = kit()
         local _, ACCENT = k.theme()
@@ -104,8 +104,12 @@ function Footer.install(ui, prepare, kit, actions, chosen)
     end
 
     -- Tocar la barra abre el panel de Biblioteca; mantenerla pulsada, «Ir a página».
-    f.TapFooter = function() return actions.tap() end
-    f.onHoldFooter = function() return actions.hold() end
+    f.skin = {
+        height = function() return H end,
+        paint = paint,
+        tap = function() return actions.tap() end,
+        hold = function() return actions.hold() end,
+    }
 end
 
 return Footer

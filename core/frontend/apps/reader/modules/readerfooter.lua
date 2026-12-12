@@ -991,7 +991,19 @@ function ReaderFooter:resetLayout(force_reset)
     self._saved_screen_height = new_screen_height
 end
 
+-- Lector: `self.skin` (lo pone el plugin Biblioteca) cambia cómo se ve y se toca la barra sin tocar su lógica
+-- (cuándo se muestra, cuándo se actualiza, cuánto sitio reserva). Campos, todos opcionales:
+--   skin.height()                 alto que ocupa la barra
+--   skin.paint(footer, bb, x, y)  dibuja la barra
+--   skin.tap() / skin.hold()      lo que hacen un toque y una pulsación larga (devuelven true si lo atienden)
+function ReaderFooter:paintTo(bb, x, y)
+    local skin = self.skin
+    if skin and skin.paint then return skin.paint(self, bb, x, y) end
+    return WidgetContainer.paintTo(self, bb, x, y)
+end
+
 function ReaderFooter:getHeight()
+    if self.skin and self.skin.height then return self.skin.height() end
     if self.footer_content then
         -- NOTE: self.footer_content is self.vertical_frame + self.bottom_padding,
         --       self.vertical_frame includes self.text_container (which includes self.footer_text)
@@ -2467,6 +2479,7 @@ function ReaderFooter:onExitFlippingMode()
 end
 
 function ReaderFooter:TapFooter(ges)
+    if self.skin and self.skin.tap then return self.skin.tap(ges) end
     if self.view.flipping_visible and ges then
         local pos = ges.pos
         local dimen = self.progress_bar.dimen
@@ -2596,6 +2609,7 @@ function ReaderFooter:getChapterProgress(get_percentage, pageno)
 end
 
 function ReaderFooter:onHoldFooter(ges)
+    if self.skin and self.skin.hold then return self.skin.hold(ges) end
     -- We're higher priority than readerhighlight_hold, so, make sure we fall through properly...
     if not self.settings.skim_widget_on_hold then
         return
