@@ -101,21 +101,6 @@ function Biblioteca:offlineTranslate()
     end)
 end
 
--- El explorador de KOReader sin dibujarse (paintTo vacío) mientras Biblioteca lo tapa.
-local showExplorerAgain
-local function hideExplorer(fm)
-    if not fm or rawget(fm, "paintTo") then return end
-    fm.paintTo = function() end
-    UIManager:scheduleIn(4, function() showExplorerAgain(fm) end)
-end
-showExplorerAgain = function(fm)
-    fm = fm or require("apps/filemanager/filemanager").instance
-    if fm and rawget(fm, "paintTo") then
-        fm.paintTo = nil
-        UIManager:setDirty(fm, "ui")
-    end
-end
-
 function Biblioteca:init()
     store = store or Store:init()
     koreaderDefaults()
@@ -169,10 +154,6 @@ function Biblioteca:init()
     local request = launcherRequest()
     if request then state.explorer = nil end
     if state.explorer then return end
-    -- Nuestra pantalla se abre un instante después (el explorador se muestra al terminar este init).
-    -- Si entre medias se pinta un cuadro, se vería la lista de archivos de KOReader: no se dibuja
-    -- hasta que Biblioteca esté puesta (o, por seguridad, pasados 4 s).
-    hideExplorer(self.ui)
     -- El explorador es nuevo y está encima: una ventana de Biblioteca que quedara de antes
     -- está debajo. Se cierra y se abre otra encima (en la misma pantalla).
     if state.widget then
@@ -182,7 +163,17 @@ function Biblioteca:init()
         local simple = { results = true, library = true, queue = true, notes = true, settings = true }
         state.reopen_screen = not request and simple[screen] and screen or nil
     end
-    UIManager:nextTick(function() self:showFromLauncher(request) end)
+    -- Se pone encima del explorador en cuanto KOReader lo muestra (gancho `FileManager.on_shown`, ver
+    -- filemanager.lua): sin cuadros intermedios. El nextTick cubre un explorador creado sin pasar por showFiles.
+    local FileManager = require("apps/filemanager/filemanager")
+    local fired = false
+    local function home()
+        if fired then return end
+        fired = true
+        self:showFromLauncher(request)
+    end
+    FileManager.on_shown = home
+    UIManager:nextTick(home)
 end
 
 function Biblioteca:addToMainMenu(menu_items)
@@ -201,7 +192,6 @@ function Biblioteca:onShowBiblioteca()
     state.reopen_screen = nil
     Rotation.follow()
     UIManager:show(state.widget, "flashui")
-    UIManager:nextTick(function() showExplorerAgain() end) -- ya está encima: el explorador vuelve a poder dibujarse
     Auto.watch(store, state)
     return true
 end
@@ -215,7 +205,6 @@ function Biblioteca:showFromLauncher(mode)
     else
         self:onShowBiblioteca()
     end
-    UIManager:nextTick(function() showExplorerAgain() end)
     self:autoSync(2)
 end
 
@@ -245,7 +234,6 @@ end
 --- Mostrar el explorador de archivos de KOReader (hasta volver a abrir Biblioteca).
 function Biblioteca:showExplorer()
     state.explorer = true
-    showExplorerAgain()
     if state.widget then UIManager:close(state.widget, "flashui") end
     local FileManager = require("apps/filemanager/filemanager")
     if not FileManager.instance then FileManager:showFiles() end

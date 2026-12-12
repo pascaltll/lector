@@ -1327,6 +1327,9 @@ function FileManager:showFiles(path, focused_file, selected_files)
         selected_files = selected_files,
     }
     UIManager:show(file_manager)
+    -- Lector: quien haga de pantalla de inicio (Biblioteca) se pone encima en esta misma llamada, antes de
+    -- que se pinte ningún cuadro: así nunca se ve la lista de archivos al arrancar ni al cerrar un libro.
+    if FileManager.on_shown then FileManager.on_shown(file_manager) end
 end
 
 --- A shortcut to execute mv.
