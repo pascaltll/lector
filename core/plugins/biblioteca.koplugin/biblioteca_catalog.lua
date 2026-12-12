@@ -13,8 +13,9 @@ La fusión es pura (sin red) y se prueba por separado. Ver docs/SYNC.md.
 local Catalog = {}
 
 -- secciones cuyo contenido es un mapa clave -> valor y se fusiona clave por clave
+-- (`queue` es un arreglo con `key` en cada elemento y se trata aparte en Catalog.merge)
 local MAPS = { books = true, study = true, positions = true, annotations = true, epub_marks = true,
-    deleted = true, removed = true, versions_applied = true, queue = true, queue_applied = true }
+    deleted = true, removed = true, versions_applied = true, queue_applied = true }
 -- campos de una ficha que viajan juntos: gana el grupo con `read_at` más reciente
 local GROUP = { "progress", "status", "read_at", "read_on", "read_by" }
 
@@ -81,12 +82,41 @@ local function mergeValue(section, base, ours, theirs)
     return copy(ours)
 end
 
+--- Un arreglo de elementos con `key` (la lista «Por leer») como mapa clave -> elemento.
+local function byKey(list)
+    local map = {}
+    for _, e in ipairs(type(list) == "table" and list or {}) do
+        if type(e) == "table" and e.key ~= nil then map[tostring(e.key)] = e end
+    end
+    return map
+end
+
+--- Lo contrario, en un orden estable: lo más antiguo primero.
+local function toList(map)
+    local list = {}
+    for _, e in pairs(map) do list[#list + 1] = e end
+    table.sort(list, function(a, b)
+        local x, y = tonumber(a.added) or 0, tonumber(b.added) or 0
+        if x ~= y then return x < y end
+        return tostring(a.key) < tostring(b.key)
+    end)
+    return list
+end
+
 --- Fusión de tres vías del catálogo. No modifica ninguno de los tres.
 function Catalog.merge(base, ours, theirs)
     base = type(base) == "table" and base or {}
     local out = copy(theirs)
     for _, k in ipairs(keys(base, ours)) do
-        if MAPS[k] then
+        if k == "queue" then
+            -- un arreglo: fusionarlo por posición pierde elementos y deja huecos
+            local b, o, t = byKey(base.queue), byKey(ours.queue), byKey(theirs.queue)
+            local merged = copy(t)
+            for _, key in ipairs(keys(b, o)) do
+                if not same(b[key], o[key]) then merged[key] = mergeValue("queue", b[key], o[key], t[key]) end
+            end
+            out.queue = toList(merged)
+        elseif MAPS[k] then
             local b, o, t = base[k] or {}, ours[k] or {}, (theirs[k] ~= nil and theirs[k]) or {}
             local merged = copy(t)
             for _, key in ipairs(keys(b, o)) do
@@ -105,17 +135,18 @@ local MAX_TRIES = 6
 
 local function url(conf) return require("biblioteca_cloud_dav").joinUrl(conf.url, "Biblioteca") .. "/biblioteca.json" end
 
---- Lee el catálogo. Devuelve { data = tabla (vacía si no está), etag = texto o nil, found = bool }.
+--- Lee el catálogo. Devuelve { data = tabla (vacía si no existe), etag = texto o nil, found = bool }.
+-- Solo un 404 significa «todavía no hay catálogo». Cualquier otro fallo (503, 429, un cuerpo
+-- cortado o que no es JSON) lanza un error: tomarlo por «no existe» haría escribir un
+-- catálogo vacío encima del de verdad.
 function Catalog.read(conf)
     local Dav = require("biblioteca_cloud_dav")
     local code, headers, body = Dav.dav(conf, "GET", url(conf))
-    if Dav.ok(code) then
-        local ok, data = pcall(require("rapidjson").decode, body)
-        if ok and type(data) == "table" then
-            return { data = data, etag = headers and headers.etag, found = true }
-        end
-    end
-    return { data = {}, found = false }
+    if code == 404 then return { data = {}, found = false } end
+    if not Dav.ok(code) then error("no se pudo leer el catálogo (" .. code .. ")", 0) end
+    local ok, data = pcall(require("rapidjson").decode, body)
+    if not ok or type(data) ~= "table" then error("el catálogo de la nube no se puede leer; no se toca", 0) end
+    return { data = data, etag = headers and headers.etag, found = true }
 end
 
 --- Escribe `ours` (que salió de `base`). Si otro escribió en medio, fusiona y reintenta.

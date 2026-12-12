@@ -91,14 +91,30 @@ local function put(conf, url, path)
     if not ok(code) then error("no se pudo subir " .. path:match("[^/]+$") .. " (" .. code .. ")", 0) end
 end
 
-local function get(conf, url, path)
-    local f = assert(io.open(path .. ".part", "wb"))
-    local code = dav(conf, "GET", url, { sink = ltn12.sink.file(f) })
-    if not ok(code) then
-        os.remove(path .. ".part")
-        error("no se pudo bajar " .. path:match("[^/]+$") .. " (" .. code .. ")", 0)
+--- Baja un archivo. Va a `.part` y solo recibe su nombre si llegó entero (`size` = el que
+-- anunció el servidor, si se conoce). Ante cualquier fallo no queda nada a medias.
+local function get(conf, url, path, size)
+    local part = path .. ".part"
+    local f = assert(io.open(part, "wb"))
+    local done, code = pcall(dav, conf, "GET", url, { sink = ltn12.sink.file(f) })
+    pcall(f.close, f) -- si la descarga se cortó, el sumidero no llegó a cerrarlo
+    local name = path:match("[^/]+$")
+    if not done then
+        os.remove(part)
+        error(code, 0)
     end
-    os.rename(path .. ".part", path)
+    if not ok(code) then
+        os.remove(part)
+        error("no se pudo bajar " .. name .. " (" .. code .. ")", 0)
+    end
+    if size and size > 0 and lfs.attributes(part, "size") ~= size then
+        os.remove(part)
+        error("la descarga de " .. name .. " llegó incompleta", 0)
+    end
+    if not os.rename(part, path) then
+        os.remove(part)
+        error("no se pudo guardar " .. name, 0)
+    end
 end
 
 -- PDF que cambiaron en la laptop (p. ej. tras reconocer su texto): se reemplaza el

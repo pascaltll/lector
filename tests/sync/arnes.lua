@@ -77,6 +77,8 @@ end
 
 if SCENARIO == "sin_etag" then
     return dofile(HERE .. "/sin_etag.lua")({ Cloud = Cloud, conf = conf, sh = sh, ROOT = LOCAL })
+elseif SCENARIO == "fallos" then
+    return dofile(HERE .. "/fallos.lua")({ Cloud = Cloud, conf = conf, sh = sh, PORT = PORT, ROOT = LOCAL })
 elseif SCENARIO == "carrera" then
     return dofile(HERE .. "/carrera.lua")({ Cloud = Cloud, conf = conf, sh = sh, PORT = PORT, ROOT = LOCAL })
 elseif SCENARIO == "progreso" then

@@ -32,6 +32,12 @@ local mkcol, list, put, get = Dav.mkcol, Dav.list, Dav.put, Dav.get
 
 local Cloud = {}
 
+--- «libro (conflicto 2026-12-12-03-43-29).epub»: la laptop la guarda cuando dos lados escribieron
+-- el mismo nombre. Se queda en la laptop para que la revises; no es un libro más.
+function Cloud.isConflictCopy(name)
+    return name:match(" %(conflicto %d%d%d%d%-%d%d%-%d%d%-%d%d%-%d%d%-%d%d%)%.%w+$") ~= nil
+end
+
 local function replaceChanged(conf, root, catalog, versions, section, local_books, downloaded)
     if type(catalog.versions_applied) ~= "table" then catalog.versions_applied = {} end
     local applied, count = catalog.versions_applied, 0
@@ -63,14 +69,16 @@ local function replaceChanged(conf, root, catalog, versions, section, local_book
     return count
 end
 
---- Un JSON de la carpeta Biblioteca del servidor (tabla vacía si no está).
+--- Un JSON de la carpeta Biblioteca del servidor: tabla vacía solo si no existe (404).
+-- Un fallo al leerlo (500, 429, JSON cortado) lanza un error: tomarlo por «vacío» haría, por
+-- ejemplo, volver a subir un libro que la laptop ya quitó.
 local function readJson(conf, name)
     local code, _, body = dav(conf, "GET", joinUrl(conf.url, "Biblioteca") .. "/" .. name)
-    if ok(code) then
-        local okj, data = pcall(rapidjson.decode, body)
-        if okj and type(data) == "table" then return data end
-    end
-    return {}
+    if code == 404 then return {} end
+    if not ok(code) then error("no se pudo leer " .. name .. " (" .. code .. ")", 0) end
+    local okj, data = pcall(rapidjson.decode, body)
+    if not okj or type(data) ~= "table" then error(name .. " de la laptop no se puede leer; se reintentará", 0) end
+    return data
 end
 
 --- Igual, pero si la última dirección conocida no contesta, la busca en la red.
@@ -136,11 +144,11 @@ end
 --- Baja lo que solo está en la nube.
 local function downloadRemote(ctx, dir, here)
     for name in pairs(ctx.remote) do
-        if not here[name] and not ctx.plan.skipDown[name] and name:match("%.%w+$") then
+        if not here[name] and not ctx.plan.skipDown[name] and name:match("%.%w+$") and not Cloud.isConflictCopy(name) then
             local path = dir .. "/" .. name
             local folder = path:match("^(.+)/[^/]+$")
             if folder then lfs.mkdir(folder) end
-            local got, err = pcall(get, ctx.conf, ctx.url(name), path)
+            local got, err = pcall(get, ctx.conf, ctx.url(name), path, tonumber(ctx.remote[name]))
             if got then
                 ctx.result.down[#ctx.result.down + 1] = { path = path, meta = ctx.books[name] or {} }
             else
@@ -201,7 +209,8 @@ function Cloud.sync(conf, dir, local_books, device, section, queue, rm, prog)
 
     -- lápidas: lo que se borró «de todos» no se sube, no se baja y se quita de aquí
     local quitados = conf.lector_id and readJson(conf, "quitados.json") or {}
-    ctx.plan, ctx.gone, ctx.result.removal = Removed.run(rm, catalog, section, local_books, ctx.remote, device, quitados)
+    local altas = conf.lector_id and readJson(conf, "altas.json") or {}
+    ctx.plan, ctx.gone, ctx.result.removal = Removed.run(rm, catalog, section, local_books, ctx.remote, device, quitados, altas)
 
     uploadLocal(ctx, local_books)
     -- progreso: gana lo leído más recientemente; lo que otro leyó después queda como oferta

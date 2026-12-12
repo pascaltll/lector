@@ -75,7 +75,9 @@ function Auto.start(store, state, force)
     state.auto_job = Jobs.run(function()
         local out = {}
         for _, s in ipairs(sections) do
-            out[s.name] = Cloud.sync(conf, s.dir, s.books, device, s.name, s.queue, s.rm, s.prog)
+            -- cada sección por separado: si una falla, lo que logró la otra no se pierde
+            local done, r = pcall(Cloud.sync, conf, s.dir, s.books, device, s.name, s.queue, s.rm, s.prog)
+            out[s.name] = done and r or { error = tostring(r) }
         end
         return out
     end, function(res, err)
@@ -85,13 +87,17 @@ function Auto.start(store, state, force)
         if res then
             for _, s in ipairs(sections) do
                 local r = res[s.name]
-                Auto.save(store, s.name, r)
-                new_files = new_files + #r.down + (r.updated or 0)
-                pages = pages + (r.positions and r.positions.received or 0)
-                marks = marks + (r.marks or 0)
-                queued = queued + (r.queued or 0)
-                failed = failed + #(r.failed or {})
-                held = held + #(r.removal and r.removal.held or {})
+                if r.error then
+                    logger.info("Biblioteca: sincronización automática de", s.name, "no disponible:", r.error)
+                else
+                    Auto.save(store, s.name, r)
+                    new_files = new_files + #r.down + (r.updated or 0)
+                    pages = pages + (r.positions and r.positions.received or 0)
+                    marks = marks + (r.marks or 0)
+                    queued = queued + (r.queued or 0)
+                    failed = failed + #(r.failed or {})
+                    held = held + #(r.removal and r.removal.held or {})
+                end
             end
         else
             logger.info("Biblioteca: sincronización automática no disponible:", err)

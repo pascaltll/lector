@@ -77,6 +77,25 @@ function Removed.applyOps(rm, catalog, section, remote, device, laptop)
     return out
 end
 
+--- La laptop avisa (`altas.json`) cuando vuelve a poner un libro que tenía lápida de la Boox:
+-- `{ clave = { tomb_at = hora de la lápida que vio } }`. Si coincide con la lápida actual, esa
+-- lápida ya no vale y se quita. Se compara la hora **de la lápida**, no relojes de dos equipos.
+-- Devuelve las claves que se quitaron.
+function Removed.revive(catalog, section, altas)
+    local out, prefix = {}, section .. "/"
+    if type(catalog.removed) ~= "table" or type(altas) ~= "table" then return out end
+    for key, t in pairs(catalog.removed) do
+        local back = altas[key]
+        if type(key) == "string" and key:sub(1, #prefix) == prefix and type(t) == "table"
+           and type(back) == "table" and tonumber(back.tomb_at) == tonumber(t.at) then
+            catalog.removed[key] = nil
+            out[#out + 1] = key
+        end
+    end
+    table.sort(out)
+    return out
+end
+
 --- Decide qué hacer con cada lápida de la sección.
 -- tombs: de Removed.tombstones; here: { nombre = true } lo que hay en la Boox;
 -- remote: { nombre = tamaño } lo que hay en la nube.
@@ -138,8 +157,9 @@ end
 -- `local_books` = { {name, path}… }; `remote` = { nombre = tamaño }; `laptop` = quitados.json.
 -- Devuelve el plan (ver Removed.plan), los nombres ya borrados `gone` y lo que hay que guardar
 -- en esta Boox (`removal`, para Removed.save). Es lo único de este módulo que toca el disco.
-function Removed.run(rm, catalog, section, local_books, remote, device, laptop)
+function Removed.run(rm, catalog, section, local_books, remote, device, laptop, altas)
     local ops = Removed.applyOps(rm, catalog, section, remote, device, laptop)
+    local revived = Removed.revive(catalog, section, altas)
     local present, paths = {}, {}
     for _, b in ipairs(local_books) do present[b.name] = true; paths[b.name] = b.path end
     local plan = Removed.plan(Removed.tombstones(catalog, laptop, section), present, remote, empty(rm), section)
@@ -157,6 +177,7 @@ function Removed.run(rm, catalog, section, local_books, remote, device, laptop)
     for _, name in ipairs(plan.readd) do catalog.removed[prefix .. name] = nil end
 
     local applied, forget = ops.applied, ops.forget
+    for _, key in ipairs(revived) do forget[#forget + 1] = key end
     for key, at in pairs(plan.applied) do applied[key] = at end
     for _, key in ipairs(plan.forget) do forget[#forget + 1] = key end
     return plan, gone, { done = ops.done, applied = applied, forget = forget, unskip = plan.unskip,
