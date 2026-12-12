@@ -12,7 +12,7 @@ import { pathToFileURL } from "node:url";
 const repo = process.env.OBSIDIAN_LECTOR || path.join(os.homedir(), "Code/obsidian-lector");
 const { createServer } = await import(pathToFileURL(path.join(repo, "src/sync/server.js")).href);
 const [root, portFile] = process.argv.slice(2);
-const server = createServer({ http, fs, path, crypto }, { root, user: "u", password: "p", onEvent: () => {}, pair: null, copyEvery: 0 });
+const server = createServer({ http, fs, path, crypto }, { root, user: "u", password: "p", onEvent: () => {}, pair: null, copyEvery: 0, requireIfMatch: !!process.env.REQUIRE_IF_MATCH });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 fs.writeFileSync(portFile, String(server.address().port));
 process.stdin.resume();
