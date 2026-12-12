@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Regla fija del proyecto: Claude no figura como autor ni coautor. Rechaza el mensaje si trae esas líneas.
+if grep -qiE '^co-authored-by:.*(claude|anthropic)|generated with.*claude|hecho con ia' "$1"; then
+  echo "commit-msg: el mensaje trae una línea de coautoría o «generado con» de Claude."
+  echo "            Está prohibida en este proyecto: quítala y vuelve a hacer el commit."
+  exit 1
+fi

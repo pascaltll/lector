@@ -45,6 +45,15 @@ roja = peor (para casi todas, menos es mejor; las excepciones están marcadas co
 - **Código / dispositivo:** `code_stats()` y `device_metrics()` en `tests/informe/informe.py`.
 - **Una suite nueva:** añade una llamada a `suite_simple` en `suites()` (o un bloque más en `tests/sync/correr.sh`).
 
+## Ganchos de git (una vez por clon)
+
+`tools/instalar-ganchos.sh` activa dos ganchos versionados en `tools/ganchos/`:
+
+- **pre-push:** si lo que subes toca `core/`, `tests/` o `app/`, corre `tests/correr.sh` (~30 s, 30 semillas) y
+  cancela el push si algo falla. Cambios solo de documentación no lo disparan. Saltarlo una vez: `git push --no-verify`
+  o `SALTAR_PRUEBAS=1 git push`.
+- **commit-msg:** rechaza mensajes con `Co-Authored-By: Claude…` o «Generated with Claude Code» (regla fija del proyecto).
+
 ## Antes de publicar una versión
 
 1. `tests/informe.sh --completo --dispositivo` con todo guardado en git (sin `-sucio`).
