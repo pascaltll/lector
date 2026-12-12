@@ -391,7 +391,64 @@ function Multi:dismiss()
     if self.cancel_callback then self.cancel_callback() end
 end
 
+----------------------------------------------------------------- Layouts (idioma del teclado)
+-- Lista de idiomas de la tecla del mundo (mantenerla pulsada). Sustituye a KeyboardLayoutDialog: mismo uso
+-- (`parent` = la tecla, `keyboard_state`), pero sin ventana arrastrable, con el diseño de la app, y tocar un idioma
+-- lo aplica al momento. Muestra los idiomas activados en Ajustes (✓ de KOReader); si no hay ninguno, todos.
+local Layouts = Base:extend{ position = "bottom" }
+
+function Layouts:init()
+    local kb = self.parent.keyboard
+    self.keyboard_state.force_current_layout = true -- KOReader pide así el idioma real, no el siguiente
+    self.current = kb:getKeyboardLayout()
+    self.keyboard_state.force_current_layout = false
+    local util = require("util")
+    local enabled = G_reader_settings:readSetting("keyboard_layouts") or {}
+    local default = G_reader_settings:readSetting("keyboard_layout_default")
+    local Language = require("ui/language")
+    self.options = {}
+    for code in require("ffi/util").orderedPairs(kb.lang_to_keyboard_layout) do
+        if #enabled == 0 or util.arrayContains(enabled, code) or code == self.current then
+            self.options[#self.options + 1] = {
+                code = code,
+                text = Language:getLanguageName(code) .. "  (" .. code:sub(1, 2) .. ")" .. (code == default and "  ★" or ""),
+            }
+        end
+    end
+    self.title_text = "Idioma del teclado"
+    Base.init(self)
+end
+
+function Layouts:build(k, SW, SH)
+    local M = k.px(28)
+    local CW = SW - 2 * M
+    local PAPER, ACCENT = k.theme()
+    local items = {}
+    header(self, k, SH, CW, items)
+    local rowH = k.px(62)
+    for _, opt in ipairs(self.options) do
+        local on = opt.code == self.current
+        local label = k.txt(opt.text, on and "sansb" or "serif", 20, { color = on and ACCENT or nil, max_width = CW - k.px(70) })
+        local ctl = Dialogs.control(k, { on = on, radio = true })
+        items[#items + 1] = k.rule(CW, k.thin(1))
+        items[#items + 1] = k.tap(k.box(CW, rowH, k.row(label, k.gap(CW - label:getSize().w - ctl:getSize().w), ctl), { bg = PAPER }),
+            function()
+                self.parent.keyboard:setKeyboardLayout(opt.code)
+                finish(self)
+            end)
+    end
+    items[#items + 1] = k.rule(CW, k.thin(1))
+    items[#items + 1] = k.vs(16)
+    items[#items + 1] = k.button("Cancelar", function() finish(self) end, { w = CW, h = k.px(50) })
+    items[#items + 1] = k.vs(22)
+    items.align = "left"
+    return k.sheet(SW, M, items)
+end
+
+function Layouts:dismiss() finish(self) end
+
 Dialogs.Spin, Dialogs.Radio = Spin, Radio
+Dialogs.Layouts = Layouts
 Dialogs.DoubleSpin, Dialogs.Multi = DoubleSpin, Multi
 
 end

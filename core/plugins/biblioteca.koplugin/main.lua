@@ -72,7 +72,13 @@ end
 --- Ajustes de KOReader que Biblioteca cambia una sola vez (luego se pueden cambiar a mano).
 local function koreaderDefaults()
     local v = store:get("koreader_defaults", 0)
-    if v >= 2 then return end
+    if v >= 3 then return end
+    if v < 3 then
+        -- Idiomas del teclado (tecla del mundo): español, inglés y ruso, solo si el usuario no eligió otros.
+        local chosen = G_reader_settings:readSetting("keyboard_layouts")
+        if type(chosen) ~= "table" or #chosen == 0 then G_reader_settings:saveSetting("keyboard_layouts", { "es", "en", "ru" }) end
+        if not G_reader_settings:readSetting("keyboard_layout_default") then G_reader_settings:saveSetting("keyboard_layout_default", "es") end
+    end
     if v < 1 then
         -- Mantener pulsada una palabra abre el menú de subrayar (no el diccionario, que no viene instalado).
         G_reader_settings:saveSetting("highlight_action_on_single_word", true)
@@ -80,7 +86,7 @@ local function koreaderDefaults()
     -- Biblioteca es la pantalla de inicio: KOReader no abre además Favoritos/Historial debajo.
     G_reader_settings:saveSetting("start_with", "filemanager")
     G_reader_settings:flush()
-    store:set("koreader_defaults", 2)
+    store:set("koreader_defaults", 3)
 end
 
 --- El botón "Traducir" de una selección usa el traductor de la app Biblioteca,

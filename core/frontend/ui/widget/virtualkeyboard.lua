@@ -103,17 +103,13 @@ function VirtualKey:init()
         end
         self.hold_callback = function()
             self.keyboard:onSwitchingKeyboardLayout()
-            if util.tableSize(self.key_chars) > 5 then -- 2 or more layouts enabled
-                self.popup = VirtualKeyPopup:new{
-                    parent_key = self,
-                }
-            else
-                self.keyboard_layout_dialog = KeyboardLayoutDialog:new{
-                    parent = self,
-                    keyboard_state = keyboard_state,
-                }
-                UIManager:show(self.keyboard_layout_dialog)
-            end
+            -- Lector: siempre la lista de idiomas (con nuestro estilo, ver Dialogs.Layouts), no la ventanita de
+            -- teclas que KOReader abre cuando hay 2 o más distribuciones activas.
+            self.keyboard_layout_dialog = KeyboardLayoutDialog:new{
+                parent = self,
+                keyboard_state = keyboard_state,
+            }
+            UIManager:show(self.keyboard_layout_dialog)
         end
         self.hold_cb_is_popup = true
         self.swipe_callback = function(ges)
@@ -810,6 +806,7 @@ local VirtualKeyboard = FocusManager:extend{
         es = "es_keyboard",
         fr = "fr_keyboard",
         pt_BR = "pt_keyboard",
+        ru = "ru_keyboard",
     },
 
     lang_has_submenu = {},

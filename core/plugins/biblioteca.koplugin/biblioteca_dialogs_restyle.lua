@@ -28,6 +28,8 @@ local RULES = {
     { "ui/widget/multiconfirmbox", Dialogs.Multi, function(o) return plainText(o.text) end },
     { "ui/widget/radiobuttonwidget", Dialogs.Radio, function(o)
         return type(o.radio_buttons) == "table" and o.callback ~= nil end },
+    { "ui/widget/keyboardlayoutdialog", Dialogs.Layouts, function(o)
+        return type(o.parent) == "table" and o.parent.keyboard ~= nil and o.keyboard_state ~= nil end },
     { "ui/widget/buttondialog", Sheet, function(o)
         if type(o.buttons) ~= "table" or o.rows_per_page then return false end
         for _, line in ipairs(o.buttons) do
