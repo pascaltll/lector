@@ -279,6 +279,38 @@ function Alert:build(k, SW, SH)
     return card(k, SW, items)
 end
 
+----------------------------------------------------------------- Wait
+-- Aviso de espera («Abriendo…», «Conectando…»): una píldora de acento sobre la barra, como el Toast pero
+-- que se queda hasta que quien lo mostró lo cierre (o pasa `timeout`). No es «toast»: no se cierra con
+-- cualquier toque ni deja pasar el evento, y no tapa el contenido como una tarjeta en medio.
+local Wait = Base:extend{ position = "toast", modal = false }
+
+function Wait:init()
+    self.k = Dialogs.kit
+    self:place()
+    if self.timeout then
+        self._timer = function() self:dismiss() end
+        UIManager:scheduleIn(self.timeout, self._timer)
+    end
+end
+
+function Wait:build(k, SW)
+    local _, ACCENT = k.theme()
+    local t = k.txt(self.text or "", "sansb", 15, { color = k.WHITE, max_width = SW - k.px(96) })
+    local h = k.px(54)
+    return k.box(t:getSize().w + k.px(52), h, t, { bg = ACCENT, radius = math.floor(h / 2), align = "center" })
+end
+
+function Wait:onShow()
+    UIManager:setDirty(self, function() return "ui", self.dimen end)
+    return true
+end
+
+function Wait:onCloseWidget()
+    if self._timer then UIManager:unschedule(self._timer) end
+    UIManager:setDirty(nil, function() return "fast", self.dimen end)
+end
+
 local Confirm = Base:extend{}
 
 function Confirm:build(k, SW, SH)
@@ -296,7 +328,7 @@ function Confirm:build(k, SW, SH)
 end
 
 ----------------------------------------------------------------- Toast
-local Toast = Base:extend{ position = "toast", toast = true, timeout = 2.5, modal = false }
+local Toast = Base:extend{ position = "toast", toast = true, timeout = 3.5, modal = false }
 
 function Toast:build(k, SW)
     local _, ACCENT = k.theme()
@@ -365,7 +397,18 @@ function Entry:onCloseDialog() self:dismiss() end
 local Custom = Base:extend{ position = "bottom" }
 function Custom:build(k, SW, SH) return self.builder(k, SW, SH, self) end
 
+-- Los textos de espera (una línea que acaba en «…», sin botones) van en píldora, no en tarjeta.
+local alert_new = Alert.new
+function Alert:new(o)
+    if type(o) == "table" and not o.dismiss_callback and type(o.text) == "string"
+        and o.text:match("…$") and not o.text:find("\n") then
+        return Wait:new(o)
+    end
+    return alert_new(self, o)
+end
+
 Dialogs.Sheet, Dialogs.Alert, Dialogs.Confirm, Dialogs.Toast, Dialogs.Custom = Sheet, Alert, Confirm, Toast, Custom
+Dialogs.Wait = Wait
 Dialogs.Entry = Entry
 require("biblioteca_dialogs_form")(Dialogs, Base)
 
