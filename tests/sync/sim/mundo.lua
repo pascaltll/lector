@@ -44,6 +44,8 @@ local function enc(s) return (s:gsub("[^%w%-%._~]", function(c) return string.fo
 local function dec(s) return (s:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)) end
 local function xml(s) return (s:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
 
+function Server:each() return pairs(self.files) end
+
 function Server:path(url)
     local p = url:gsub("^https?://[^/]+", ""):gsub("%?.*$", ""):gsub("^/+", ""):gsub("/+$", "")
     local parts = {}
@@ -143,6 +145,91 @@ function Server:handle(r)
     return reply(405) -- DELETE, MOVE…: la laptop no los acepta
 end
 
+---------------------------------------------------------------- servidor REAL (el de Obsidian, en node)
+-- Con `backend = "real"` la Boox habla por HTTP con el servidor verdadero del plugin de Obsidian (otro repositorio)
+-- y la «laptop» del simulador escribe en su carpeta, como hace Obsidian. Sirve para comprobar que la Boox y la
+-- laptop reales se entienden (pruebas de contrato). Cada petición lanza `curl`: es más lento que el modo en memoria.
+local function realBackend(w)
+    local repo = os.getenv("OBSIDIAN_LECTOR") or (os.getenv("HOME") .. "/Code/obsidian-lector")
+    local here = (debug.getinfo(1, "S").source:match("^@(.*)/[^/]*$") or ".")
+    if not io.open(repo .. "/src/sync/server.js") then return nil, "no encuentro el plugin de Obsidian en " .. repo end
+    local root = w.root .. "/vault"
+    os.execute("mkdir -p '" .. root .. "'")
+    local portfile = w.root .. "/port"
+    w.node = io.popen("exec node '" .. here .. "/../real/servidor.mjs' '" .. root .. "' '" .. portfile .. "' 2>'" .. w.root .. "/node.log'", "w")
+    local port
+    for _ = 1, 100 do
+        local f = io.open(portfile)
+        if f then port = f:read("*a"); f:close() end
+        if port and port ~= "" then break end
+        os.execute("sleep 0.1")
+    end
+    if not port or port == "" then return nil, "el servidor de Obsidian no arrancó" end
+    local function rel(path) return (path:gsub("^dav/Biblioteca/?", "")) end
+    local files = setmetatable({}, {
+        __index = function(_, path)
+            local f = io.open(root .. "/" .. rel(path), "rb")
+            if not f then return nil end
+            local data = f:read("*a"); f:close()
+            return { data = data, etag = '"' .. hash(data) .. '"' }
+        end,
+        __newindex = function(_, path, v)
+            local target = root .. "/" .. rel(path)
+            if v == nil then os.remove(target) return end
+            os.execute("mkdir -p '" .. dirname(target) .. "'")
+            local f = assert(io.open(target, "wb")); f:write(v.data); f:close()
+        end,
+    })
+    local dirs = setmetatable({}, {
+        __index = function(_, path) return os.execute("test -d '" .. root .. "/" .. rel(path) .. "'") == 0 end,
+        __newindex = function(_, path, v) if v then os.execute("mkdir -p '" .. root .. "/" .. rel(path) .. "'") end end,
+    })
+    local server = { files = files, dirs = dirs, root = root, port = port, counts = {} }
+    function server:each()
+        local h = io.popen("cd '" .. root .. "' && find . -type f 2>/dev/null")
+        local list = {}
+        for line in h:lines() do
+            local p = line:gsub("^%./", "")
+            list[#list + 1] = "dav/Biblioteca/" .. p
+        end
+        h:close()
+        table.sort(list)
+        local i = 0
+        return function() i = i + 1; local p = list[i]; if p then return p, files[p] end end
+    end
+    return server
+end
+
+-- una petición HTTP de verdad (curl) con la interfaz de socket.http.request
+local function realRequest(w, r)
+    local port = w.server.port
+    local url = (r.url or ""):gsub("^https?://[^/]+", "http://127.0.0.1:" .. port)
+    local tmp = w.root .. "/req"
+    local args = { "curl", "-s", "-i", "-m", "20", "-X", r.method or "GET", "-u", "u:p", "--http1.1" }
+    for k, v in pairs(r.headers or {}) do
+        if k:lower() ~= "content-length" then args[#args + 1] = "-H"; args[#args + 1] = "'" .. k .. ": " .. tostring(v) .. "'" end
+    end
+    if r.source then
+        local chunks = {}
+        while true do local c = r.source(); if not c then break end chunks[#chunks + 1] = c end
+        local f = assert(io.open(tmp, "wb")); f:write(table.concat(chunks)); f:close()
+        args[#args + 1] = "--data-binary"; args[#args + 1] = "@" .. tmp
+    end
+    args[#args + 1] = "'" .. url .. "'"
+    local h = io.popen(table.concat(args, " ") .. " 2>/dev/null")
+    local raw = h:read("*a"); h:close()
+    local head, body = raw:match("^(HTTP/[^\r]*\r\n.-)\r\n\r\n(.*)$")
+    if not head then return nil, "sin respuesta" end
+    -- un 100-continue previo
+    while head:match("^HTTP/1.1 100") do head, body = body:match("^(HTTP/[^\r]*\r\n.-)\r\n\r\n(.*)$"); if not head then return nil, "sin respuesta" end end
+    local code = tonumber(head:match("^HTTP/%S+ (%d+)"))
+    local headers = {}
+    for k, v in head:gmatch("\r\n([^:\r]+):%s*([^\r]*)") do headers[k:lower()] = v end
+    headers.date = os.date("!%a, %d %b %Y %H:%M:%S GMT", w.now) -- la hora de este mundo, no la real
+    if body ~= "" and r.sink then r.sink(body) end
+    return 1, code, headers, head:match("^[^\r]*")
+end
+
 ---------------------------------------------------------------- módulos simulados
 local function installStubs()
     package.loaded["rapidjson"] = json
@@ -174,6 +261,12 @@ local function installStubs()
             end
         end
         W.requests = W.requests + 1
+        if W.real then
+            local a, b, c, d = realRequest(W, r)
+            local key = (r.method == "PUT" and b and b < 300 and r.url) and (r.url:match("/Biblioteca/(libros/[^/]+)$") or r.url:match("/Biblioteca/(estudio/[^/]+/[^/]+)$")) or nil
+            if key and W.mode == "laptop" then W:onFileArrived((key:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end))) end
+            return a, b, c, d
+        end
         return W.server:handle(r)
     end }
     package.loaded["libs/libkoreader-lfs"] = {
@@ -244,6 +337,11 @@ function World.new(opts)
         queueOps = 0,
     }, World)
     W = w
+    if opts.backend == "real" then
+        local server, err = realBackend(w)
+        if not server then error("backend real: " .. tostring(err), 0) end
+        w.server, w.real = server, true
+    end
     installStubs()
     for _, name in ipairs({ "biblioteca_cloud", "biblioteca_cloud_dav", "biblioteca_catalog", "biblioteca_removed", "biblioteca_progress",
         "biblioteca_position", "biblioteca_marks", "biblioteca_annotations", "biblioteca_queue", "biblioteca_autosync", "biblioteca_files" }) do
@@ -251,11 +349,12 @@ function World.new(opts)
     end
     w.Cloud, w.Removed, w.Progress, w.Queue, w.Auto = require("biblioteca_cloud"), require("biblioteca_removed"),
         require("biblioteca_progress"), require("biblioteca_queue"), require("biblioteca_autosync")
-    w.server.dirs["dav/Biblioteca"] = nil
+    if not w.real then w.server.dirs["dav/Biblioteca"] = nil end
     return w
 end
 
 function World:close()
+    if self.node then self.node:close() end
     os.execute("rm -rf '" .. self.root .. "'")
     for p in pairs(made) do if p:sub(1, #self.root) == self.root then made[p] = nil end end
 end
@@ -271,7 +370,7 @@ function World:device(name, opts)
         dir = self.root .. "/" .. name, settings = self.root .. "/" .. name .. "/.settings", data = { device_id = name },
         reading = {}, state = {} }, Device)
     mkdirp(d.dir .. "/libros"); mkdirp(d.dir .. "/estudio"); mkdirp(d.settings)
-    d.conf = { url = "http://sim/dav", user = "u", password = "p", lector_id = (self.mode == "laptop") and "laptop-1" or nil }
+    d.conf = { url = self.real and ("http://127.0.0.1:" .. self.server.port) or "http://sim/dav", user = "u", password = "p", lector_id = (self.mode == "laptop") and "laptop-1" or nil }
     d.data.cloud = d.conf
     d.store = d:newStore()
     self.devices[name] = d
@@ -459,7 +558,7 @@ function World:srvSet(name, t)
 end
 function World:srvKeys()
     local out = {}
-    for path in pairs(self.server.files) do
+    for path in self.server:each() do
         local key = path:match("^dav/Biblioteca/(libros/[^/]+)$") or path:match("^dav/Biblioteca/(estudio/[^/]+/[^/]+)$")
         if key and not key:match("/%.") then out[#out + 1] = key end
     end

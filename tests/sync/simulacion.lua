@@ -10,11 +10,18 @@ local failures, total, passed = {}, 0, 0
 local results = {}
 
 local filter = os.getenv("FILTRO")
+local backend = os.getenv("BACKEND") -- "real": contra el servidor de Obsidian (ver sim/mundo.lua)
 local function clock() local h = io.popen("date +%s.%N"); local v = tonumber(h:read("*a")); h:close(); return v end
 local verbose = os.getenv("VERBOSO")
 local slow = {}
 local function run(name, opts, body)
     if filter and not name:find(filter, 1, true) then return end
+    if backend == "real" then
+        -- contrato con el servidor REAL de Obsidian: solo lo que tiene sentido con él (laptop; no la nube que sobrescribe,
+        -- ni lo que manipula el servidor en memoria)
+        if opts.mode == "nube" or name:find("descarga que", 1, true) then return end
+        opts = setmetatable({ backend = "real" }, { __index = opts })
+    end
     total = total + 1
     local w = World.new(opts)
     local extra = {}

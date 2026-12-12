@@ -75,6 +75,17 @@ def simulation(seeds, json_path):
                 requests=req, seconds=round(secs, 1)), results
 
 
+def contract():
+    """Boox simulada contra el servidor REAL de Obsidian (necesita node y el repo del plugin; si no, se omite)."""
+    code, text, secs = run(["tests/sync/contrato.sh"], timeout=1800)
+    if "contrato omitido" in text:
+        return None
+    nums = re.findall(r"(\d+) de (\d+) pasan, (\d+) fallos", text)
+    ok = sum(int(a) for a, b, c in nums); total = sum(int(b) for a, b, c in nums)
+    return dict(id="contrato", label="Contrato con el servidor de Obsidian", what="La Boox simulada habla por HTTP con el servidor REAL del plugin de Obsidian (node): escenarios y recorridos al azar.",
+                passed=(ok == total and total > 0), ok=ok, bad=total - ok, seconds=round(secs, 1), tail=text.strip().splitlines()[-4:])
+
+
 def mutants():
     code, text, secs = run(["python3", "-I", "tests/sync/mutantes.py"], timeout=3600)
     m = re.search(r"(\d+) de (\d+) detectados", text)
@@ -175,6 +186,10 @@ def main():
         sim, results = simulation(seeds, pathlib.Path(d) / "sim.json")
     muts = None
     if args.completo:
+        print("· contrato con el servidor de Obsidian (unos 4 minutos)…")
+        c = contract()
+        if c: su.append(c)
+        else: print("  omitido: falta node o el plugin de Obsidian")
         print("· mutantes (unos 8 minutos)…"); muts = mutants()
     print("· rendimiento…")
     perf = lua_json(["luajit", "rendimiento.lua"], cwd=ROOT / "tests/sync") or []

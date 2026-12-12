@@ -20,6 +20,7 @@ Un `-sucio` en el nombre significa que se midió con cambios sin guardar: no lo 
 |---|---|---|
 | **Pruebas** | `tests/globales.lua`, `cargar.lua`, `opds/opds.lua`, `sync/correr.sh` | Nombres sin definir, módulos que cargan, OPDS, lápidas, progreso, carreras, fallos, fusión, sin ETag contra un WebDAV real |
 | **Simulación** | `tests/sync/simulacion.lua` | Varias Boox con relojes distintos, laptop y nube genérica; fallos de red; escenarios con nombre y recorridos al azar. Ver [SYNC.md](SYNC.md) |
+| **Contrato** (`--completo`) | `tests/sync/contrato.sh` | La Boox simulada habla con el servidor **real** del plugin de Obsidian (node + curl): comprueba que Boox y laptop se entienden de verdad (ETag, `If-Match`, copias de conflicto, copias de seguridad). Necesita el repo privado `obsidian-lector` (`$OBSIDIAN_LECTOR`); si no está, se omite |
 | **Mutantes** (`--completo`) | `tests/sync/mutantes.py` | Rompe a propósito 15 piezas del plugin y exige que alguna prueba lo note: mide la calidad de las pruebas |
 | **Rendimiento** | `tests/sync/rendimiento.lua` | Peticiones por sincronización (primera, sin cambios, un cambio, 3 Boox), bytes del catálogo, CPU orientativa. Las peticiones y los bytes son **exactos**: si suben entre versiones, algo se volvió más caro |
 | **Usabilidad** | `tests/usabilidad.lua` | Revisa el código: mensajes de error en español y sin jerga, textos largos, estilo. **No** sustituye probar con una persona |
@@ -52,6 +53,6 @@ roja = peor (para casi todas, menos es mejor; las excepciones están marcadas co
 
 ## Límites
 
-- La simulación usa un servidor y relojes simulados: demuestra la lógica de sincronización, no la red real.
+- La simulación usa relojes simulados y, por defecto, un servidor en memoria. La prueba de contrato lo cambia por el servidor real de Obsidian, pero las **reglas de la laptop** (lápidas, `altas.json`, reconciliación al abrir) siguen siendo un modelo escrito aquí, no el código del plugin: si cambian en Obsidian, hay que actualizar `sim/mundo.lua`.
 - El rendimiento se mide en peticiones y bytes, no en segundos de pantalla; el tiempo real depende de la Wi-Fi y de la Boox.
 - Usabilidad automática ≠ usabilidad real. Sigue siendo necesario probar la app a mano; un guion está en [MANUAL.md](MANUAL.md).

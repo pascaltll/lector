@@ -49,7 +49,7 @@ function M.check(w, opts)
     for key in pairs(serverKeys) do
         if not model.alive[key] and model.dead[key] ~= "boox" and not (opts.allowConflicts and key:find("(conflicto", 1, true)) then fail("en la nube hay «%s», que nadie añadió o que se borró", key) end
     end
-    for path in pairs(w.server.files) do
+    for path in w.server:each() do
         if path:match("%(conflicto") and not opts.allowConflicts then fail("copia de conflicto inesperada: %s", path) end
     end
     for _, d in ipairs(participating) do
@@ -141,7 +141,7 @@ function M.check(w, opts)
     if opts.idempotent ~= false then
         local function view()
             local out = {}
-            for path, f in pairs(w.server.files) do
+            for path, f in w.server:each() do
                 local data = f.data
                 if path:match("biblioteca%.json$") then
                     local ok, c = pcall(World.json.decode, data)
