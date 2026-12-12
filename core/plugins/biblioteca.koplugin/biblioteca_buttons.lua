@@ -57,14 +57,13 @@ function Buttons.install(opts)
     Buttons.opts = opts
     if Buttons.installed then return end
     local input = Device.input
-    if not input or not input.handleKeyBoardEv then return end
+    if not input then return end
     Buttons.installed = true
     local tracker = Buttons.tracker(
         function(s, f) UIManager:scheduleIn(s, f) end,
         function(f) UIManager:unschedule(f) end)
-    local orig = input.handleKeyBoardEv
-    input.handleKeyBoardEv = function(self, ev)
-        local out = orig(self, ev)
+    -- Filtro que el núcleo (frontend/device/input.lua) aplica a cada tecla ya interpretada.
+    input.key_filter = function(self, ev, out)
         local o = Buttons.opts
         local key = type(out) == "table" and out.args and out.args[1]
         local name = type(key) == "table" and key.key

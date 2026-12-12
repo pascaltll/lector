@@ -1684,6 +1684,11 @@ function Input:waitEvent(now, deadline)
             self:eventAdjustHook(event)
             if event.type == C.EV_KEY then
                 local handled_ev = self:handleKeyBoardEv(event)
+                -- Lector: `Input.key_filter(self, event, handled_ev)` (lo pone el plugin Biblioteca para los
+                -- botones laterales) ve cada tecla ya interpretada y devuelve el evento a usar, o nil para
+                -- descartarlo. Es el único punto de paso, también cuando KOReader cambia el manejador
+                -- (suspensión), por eso aquí y no sustituyendo handleKeyBoardEv.
+                if self.key_filter then handled_ev = self.key_filter(self, event, handled_ev) end
                 if handled_ev then
                     table.insert(handled, handled_ev)
                 end
