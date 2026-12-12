@@ -47,7 +47,7 @@ que `tests/correr.sh` sigue verde.
 ## Estado
 
 - **Tanda 1 (hecha):** arranque y vuelta de un libro directo a Biblioteca con `FileManager.on_shown`.
-- **Tanda 2 (parcial):** cuadros de valor (`Spin`, `Radio`) y interruptores. Los cuatro avisos
+- **Tanda 2 (hecha):** cuadros de valor (`Spin`, `DoubleSpin`, `Radio`, `Multi`) y interruptores. Los cuatro avisos
   (InfoMessage, ConfirmBox, Notification, ButtonDialog) **se quedan** con el mecanismo de `Class.new`:
   mover sus archivos al núcleo no daba ninguna ventaja (las mismas piezas de dibujo viven en el plugin) y
-  sí un riesgo de romper los ~90 usos. Pendiente: `DoubleSpinWidget`, `MultiConfirmBox`.
+  sí un riesgo de romper los ~90 usos.

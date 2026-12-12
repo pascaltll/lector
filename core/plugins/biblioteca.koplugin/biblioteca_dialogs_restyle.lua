@@ -24,6 +24,8 @@ local RULES = {
     -- Cuadros de valor: solo la forma de uso que soportan (ver biblioteca_dialogs_values.lua).
     { "ui/widget/spinwidget", Dialogs.Spin, function(o)
         return o.callback ~= nil and (o.value_table ~= nil or type(o.value) == "number") end },
+    { "ui/widget/doublespinwidget", Dialogs.DoubleSpin, function(o) return o.callback ~= nil end },
+    { "ui/widget/multiconfirmbox", Dialogs.Multi, function(o) return plainText(o.text) end },
     { "ui/widget/radiobuttonwidget", Dialogs.Radio, function(o)
         return type(o.radio_buttons) == "table" and o.callback ~= nil end },
     { "ui/widget/buttondialog", Sheet, function(o)

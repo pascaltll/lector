@@ -10,7 +10,9 @@ así sus ~90 llamadas (tiempos, tamaños, tonos…) quedan con nuestro diseño s
                                 default_provider, extra_text/extra_callback, ok_text, cancel_text,
                                 callback(radio) con radio.provider, cancel_callback, close_callback }
 
-Lo que no se soporta (DoubleSpinWidget, MultiConfirmBox) sigue saliendo con el diseño de KOReader.
+    DoubleSpin = DoubleSpinWidget { left_/right_ text, min, max, value, step, precision, wrap, *_default, default_text,
+                                    is_range, unit, extra_text/extra_callback, callback(izq, der) }
+    Multi = MultiConfirmBox   { text, choice1_text/_callback, choice2_text/_callback, cancel_text, dismissable }
 Se ofrece también `Dialogs.control`: el interruptor y el círculo de opción que usan las listas.
 --]]
 local UIManager = require("ui/uimanager")
@@ -261,6 +263,135 @@ function Radio:dismiss()
     finish(self)
 end
 
+----------------------------------------------------------------- DoubleSpin (dos valores)
+-- Dos selectores lado a lado (p. ej. márgenes izquierdo y derecho, o un rango). Cada lado lleva su
+-- etiqueta, mínimo, máximo, paso, precisión y `wrap`, con el prefijo left_/right_ de KOReader.
+local DoubleSpin = Base:extend{ position = "bottom", left_text = "Izquierda", right_text = "Derecha",
+    left_min = 1, left_max = 20, left_value = 1, right_min = 1, right_max = 20, right_value = 1 }
+
+function DoubleSpin:init()
+    self.l, self.r = self.left_value, self.right_value
+    self.l0, self.r0 = self.l, self.r
+    Base.init(self)
+end
+
+-- Mueve un lado: `side` = "left" | "right"; `n` pasos con signo.
+function DoubleSpin:move(side, n)
+    local step = self[side .. "_step"] or 1
+    local lo, hi, wrap = self[side .. "_min"], self[side .. "_max"], self[side .. "_wrap"]
+    local key = side == "left" and "l" or "r"
+    local v = self[key] + n * step
+    if v > hi then v = wrap and lo or hi elseif v < lo then v = wrap and hi or lo end
+    self[key] = v
+    self:rebuild()
+end
+
+function DoubleSpin:fmt(side, v)
+    local s = string.format(self[side .. "_precision"] or "%d", v)
+    return self.unit and self.unit ~= "" and (s .. " " .. self.unit) or s
+end
+
+function DoubleSpin:build(k, SW, SH)
+    local M = k.px(28)
+    local CW = SW - 2 * M
+    local PAPER, ACCENT = k.theme()
+    local items = {}
+    header(self, k, SH, CW, items)
+    local g = k.px(16)
+    local colW = math.floor((CW - g) / 2)
+    local bs = k.px(56)
+    local function column(side)
+        local key = side == "left" and "l" or "r"
+        local function stepper(label, n)
+            local t = k.txt(label, "sansb", 24, { color = ACCENT })
+            return k.tap(k.box(bs, bs, t, { border = k.thin(2), border_color = ACCENT, align = "center", radius = math.floor(bs / 2) }),
+                function() self:move(side, n) end)
+        end
+        local name = k.txt(self[side .. "_text"] or "", "sansb", 13, { color = ACCENT, max_width = colW })
+        local big = k.txt(self:fmt(side, self[key]), "serif", 34, { bold = true, max_width = colW })
+        local buttons = k.box(colW, bs, k.row(stepper("−", -1), k.gap(k.px(24)), stepper("+", 1)), { align = "center" })
+        return k.col(
+            k.box(colW, name:getSize().h + k.px(6), name, { align = "center" }),
+            k.box(colW, big:getSize().h + k.px(10), big, { align = "center" }),
+            k.vs(6), buttons)
+    end
+    items[#items + 1] = k.row(column("left"), k.gap(g), column("right"))
+    items[#items + 1] = k.vs(18)
+    if self.left_default ~= nil and self.right_default ~= nil then
+        local text = self.default_text or ("Valor por defecto: " .. self:fmt("left", self.left_default)
+            .. (self.is_range and " – " or " · ") .. self:fmt("right", self.right_default))
+        items[#items + 1] = wide(k, CW, text, function() self.l, self.r = self.left_default, self.right_default; self:rebuild() end)
+        items[#items + 1] = k.vs(8)
+    end
+    if self.extra_text and self.extra_callback then
+        items[#items + 1] = wide(k, CW, self.extra_text, function() self.extra_callback(self.l, self.r) end)
+        items[#items + 1] = k.vs(8)
+    end
+    local changed = self.ok_always_enabled or self.l ~= self.l0 or self.r ~= self.r0
+    items[#items + 1] = footerButtons(self, k, CW, changed, function()
+        self.left_value, self.right_value = self.l, self.r
+        self.l0, self.r0 = self.l, self.r
+        if self.callback then self.callback(self.l, self.r) end
+        if self.keep_shown_on_apply then self:rebuild() else finish(self) end
+    end)
+    items[#items + 1] = k.vs(22)
+    items.align = "left"
+    return k.sheet(SW, M, items)
+end
+
+function DoubleSpin:dismiss()
+    if self._gone then return end
+    if self.cancel_callback then self.cancel_callback() end
+    finish(self)
+end
+
+----------------------------------------------------------------- Multi (una pregunta, hasta tres respuestas)
+-- Texto + «Cancelar» y dos opciones (choice1/choice2). Las opciones van como botones a todo el ancho;
+-- el botón elegido cierra el cuadro y llama a su callback.
+local Multi = Base:extend{ position = "center", dismissable = true,
+    choice1_enabled = true, choice2_enabled = true }
+
+function Multi:build(k, SW, SH)
+    local PAPER = k.theme()
+    local pad, b = k.px(26), k.thin(2)
+    local w = SW - 2 * k.px(36)
+    local IW = w - 2 * (pad + b)
+    local items = { k.para(self.text or "", "serif", 18, IW, math.floor(SH * 0.5), { bg = PAPER }), k.vs(20) }
+    local function choice(text_func, text, enabled, cb)
+        local label = text_func and text_func() or text
+        if enabled == false then
+            local t = k.txt(label, "sansb", 14, { color = k.SOFT })
+            return k.box(IW, k.px(50), t, { border = k.thin(1.5), border_color = k.SOFT, align = "center" })
+        end
+        return k.button(label, function()
+            self._gone = true
+            UIManager:close(self)
+            if cb then cb() end
+        end, { w = IW, h = k.px(50), primary = true })
+    end
+    items[#items + 1] = choice(self.choice1_text_func, self.choice1_text, self.choice1_enabled, self.choice1_callback)
+    items[#items + 1] = k.vs(10)
+    items[#items + 1] = choice(self.choice2_text_func, self.choice2_text, self.choice2_enabled, self.choice2_callback)
+    items[#items + 1] = k.vs(10)
+    items[#items + 1] = k.button(self.cancel_text or "Cancelar", function()
+        self._gone = true
+        UIManager:close(self)
+        if self.cancel_callback then self.cancel_callback() end
+    end, { w = IW, h = k.px(46) })
+    items.align = "left"
+    local body = k.VG(items)
+    return k.box(w, body:getSize().h + 2 * (pad + b), body, { border = b, pad = pad, bg = PAPER, valign = "top" })
+end
+
+-- Sin botón «cancelar» propio de KOReader: tocar fuera equivale a cancelar, salvo `dismissable = false`.
+function Multi:dismiss()
+    if self._gone or self.dismissable == false then return end
+    self._gone = true
+    UIManager:close(self)
+    if self.cancel_callback then self.cancel_callback() end
+end
+
 Dialogs.Spin, Dialogs.Radio = Spin, Radio
+Dialogs.DoubleSpin, Dialogs.Multi = DoubleSpin, Multi
 
 end
