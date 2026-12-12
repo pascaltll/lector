@@ -26,6 +26,9 @@ local TABS = {
     ["appbar.settings"] = "Más",
 }
 
+-- Etiquetas que KOReader deja en bruto o en inglés.
+local LABELS = { osd = "Orientación (osd)" }
+
 local function same(a, b)
     if type(a) == "number" and type(b) == "number" then return math.abs(a - b) < 1e-6 end
     if type(a) == "table" and type(b) == "table" then
@@ -55,7 +58,7 @@ local function choices(opt, conf)
             elseif type(v) == "number" then t = tostring(v)
             else t = tostring(i) end
         end
-        list[i] = { text = tostring(t), pos = i }
+        list[i] = { text = LABELS[tostring(t)] or tostring(t), pos = i }
     end
     if #values == 0 then return list, nil end -- p. ej. «más pequeña / más grande»: acciones
     local cur = opt.current_func and call(opt.current_func)
@@ -85,21 +88,31 @@ local function optionBlock(k, ui, o, CW, choose)
     local opt = o.opt
     local enabled = not opt.enabled_func or call(opt.enabled_func, conf, doc) ~= false
     local list, sel = choices(opt, conf)
-    local parts = { k.vs(14) }
+    local parts = { k.vs(6), k.box(CW, k.thin(1), k.vs(0), { bg = k.SOFT }), k.vs(9) }
     local help = opt.help_text or (opt.help_text_func and call(opt.help_text_func, conf, doc))
-    local nameW = k.txt(o.name, "sansb", 13, { color = enabled and ACCENT or k.SOFT, max_width = CW - k.px(30) })
-    local nameRow = nameW
+    -- nombre a la izquierda; a la derecha el valor actual (o «No disponible») y la ayuda
+    local nameW = k.txt(o.name, "serif", 17, { bold = true, color = enabled and k.BLACK or k.SOFT, max_width = math.floor(CW * 0.55) })
+    local right = {}
+    local status
+    if not enabled then status = "No disponible ahora"
+    elseif sel and list[sel] and #list > 2 then status = list[sel].text end
+    if status then right[#right + 1] = k.txt(status, "sansb", 13, { color = enabled and ACCENT or k.MUTED, max_width = math.floor(CW * 0.35) }) end
     if help then
-        local q = k.txt("?", "sansb", 12, { color = k.MUTED })
-        nameRow = k.tap(k.box(CW, k.px(22), k.row(nameW, k.gap(CW - nameW:getSize().w - q:getSize().w), q)),
+        local d = k.px(30)
+        local q = k.txt("?", "sansb", 13, { color = k.BLACK })
+        local btn = k.tap(k.box(d, d, q, { align = "center", border = k.thin(1.5), border_color = k.BLACK, radius = math.floor(d / 2) }),
             function() UIManager:show(Dialogs.Alert:new{ text = o.name .. "\n\n" .. help }) end)
+        if #right > 0 then right[#right + 1] = k.hs(12) end
+        right[#right + 1] = btn
     end
-    parts[#parts + 1] = nameRow
-    parts[#parts + 1] = k.vs(8)
+    local rightW = k.row(unpack(right))
+    local rw = #right > 0 and rightW:getSize().w or 0
+    parts[#parts + 1] = k.row(nameW, k.gap(CW - nameW:getSize().w - rw), #right > 0 and rightW or k.gap(0))
+    parts[#parts + 1] = k.vs(7)
     -- columnas según lo largo de los textos
     local longest = 0
     for _, c in ipairs(list) do longest = math.max(longest, #c.text) end
-    local per = longest <= 4 and 6 or (longest <= 9 and 4 or 3)
+    local per = longest <= 4 and 6 or (longest <= 9 and 4 or (longest <= 14 and 3 or 2))
     per = math.min(per, #list)
     local g = k.px(8)
     local bw = math.floor((CW - (per - 1) * g) / per)
