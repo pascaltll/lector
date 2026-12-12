@@ -8,6 +8,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fallos=0
 paso() { local nombre="$1"; shift; if "$@" >"$T/salida" 2>&1; then echo "ok    $nombre"; else echo "FALLA $nombre"; sed 's/^/        /' "$T/salida" | tail -15; fallos=$((fallos + 1)); fi; }
 
+paso "nombres sin definir"   luajit tests/globales.lua
 paso "módulos cargan"        luajit tests/cargar.lua "$T/exports.txt"
 paso "OPDS (catálogos)"      luajit tests/opds/opds.lua
 sincro() { local o; o=$(tests/sync/correr.sh 2>&1); echo "$o"; ! grep -qE "[1-9][0-9]* fallos|FALLA|stack traceback" <<<"$o" && grep -q "0 fallos" <<<"$o"; }
