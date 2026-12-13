@@ -45,5 +45,7 @@ check(resalte2:find("note_view = true, quote = anno.text", 1, true), "el núcleo
 check(nota:find("Dialogs.NoteView = NoteView", 1, true), "existe NoteView")
 check(menu:find('"04_add_note", "Subrayar y anotar"', 1, true), "el botón de nota dice que también subraya")
 check(principal:find('"highlight_note_marker", "sidemark"', 1, true), "los subrayados con nota llevan un lápiz al margen por defecto")
+local vista = io.open((os.getenv("BOOX_RAIZ") or ".") .. "/core/frontend/apps/reader/modules/readerview.lua"):read("*a")
+check(vista:find("local function lineColor", 1, true) and vista:find("lineThickness()", 1, true), "las líneas de subrayado/ondulado/tachado son gruesas y oscuras")
 print(string.format("subrayado: %d comprobaciones, %d fallos", total, fallos))
 os.exit(fallos == 0 and 0 or 1)
