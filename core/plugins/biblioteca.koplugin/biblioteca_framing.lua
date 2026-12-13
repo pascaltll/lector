@@ -14,6 +14,8 @@ local ffi = require("ffi")
 
 local Framing = {}
 
+Framing.MAX_SECONDS = 45 -- tiempo máximo midiendo (la pantalla no responde mientras tanto)
+
 local DARK = 165 -- por debajo de este gris es tinta (la decoración clara y las bandas grises quedan fuera)
 
 --- Percentil `q` (0..1) de una lista de números.
@@ -128,6 +130,20 @@ function Framing.boxOf(g, w, h)
     return x0 / w, y0 / h, (x1 + 1) / w, (y1 + 1) / h, ink / (w * h)
 end
 
+--- Tamaño de página típico (mediana) y si varía demasiado (más del 10 % de las páginas difiere más de un 3 %).
+-- Se conoce sin pintar nada, así que se mira antes de medir.
+function Framing.sizes(dims)
+    local ws, hs = {}, {}
+    for _, d in ipairs(dims) do ws[#ws + 1] = d.w; hs[#hs + 1] = d.h end
+    if #ws < 6 then return nil end
+    local mw, mh = percentile(ws, 0.5), percentile(hs, 0.5)
+    local varied = 0
+    for _, d in ipairs(dims) do
+        if math.abs(d.w - mw) > mw * 0.03 or math.abs(d.h - mh) > mh * 0.03 then varied = varied + 1 end
+    end
+    return mw, mh, varied > #dims * 0.1
+end
+
 --- Une las cajas medidas en una caja por paridad.
 -- `samples`: lista de { page = n, box = {x0, y0, x1, y1} (fracciones), ink = tinta, w = ancho, h = alto (puntos) }.
 -- Usa solo las páginas de texto (cuerpo alto, sin láminas) y deja fuera el 5 % más extremo de cada lado.
@@ -136,15 +152,9 @@ function Framing.combine(samples, dims)
     -- el tamaño de página se mira en TODAS las páginas muestreadas (también las sin caja): en un escaneo es
     -- la causa de que no se pueda encuadrar y suele ser también por lo que casi ninguna página da caja
     dims = dims or samples
-    local ws, hs = {}, {}
-    for _, s in ipairs(dims) do ws[#ws + 1] = s.w; hs[#hs + 1] = s.h end
-    if #ws < 6 then return nil, "pocas" end
-    local mw, mh = percentile(ws, 0.5), percentile(hs, 0.5)
-    local varied = 0
-    for _, s in ipairs(dims) do
-        if math.abs(s.w - mw) > mw * 0.03 or math.abs(s.h - mh) > mh * 0.03 then varied = varied + 1 end
-    end
-    if varied > #dims * 0.1 then return nil, "tamanos" end
+    local mw, mh, varied = Framing.sizes(dims)
+    if not mw then return nil, "pocas" end
+    if varied then return nil, "tamanos" end
     if #samples < 6 then return nil, "pocas" end
     local cand, inks = {}, {}
     for _, s in ipairs(samples) do
@@ -232,25 +242,37 @@ function Framing.measure(doc, progress)
     if n < 8 then return nil, "pocas" end
     local want = math.min(40, n)
     local samples, dims = {}, {}
-    local seen = {}
+    local pages, seen = {}, {}
     for i = 0, want - 1 do
         local p = math.floor(1 + i * (n - 1) / (want - 1) + 0.5)
         if not seen[p] then
             seen[p] = true
-            if progress then progress(i + 1, want) end
-            local dim = doc:getNativePageDimensions(p)
-            if dim then dims[#dims + 1] = { w = dim.w, h = dim.h } end
-            -- gamma y saturación explícitas: renderPage no admite nil en ellas
-            local ok, tile = pcall(doc.renderPage, doc, p, nil, 1.1, 0, doc.GAMMA_NO_GAMMA or 1.0, 1.0)
-            if not ok then require("logger").warn("Biblioteca encuadre: no se pudo pintar la página", p, tile) end
-            if ok and tile and tile.bb then
-                local bb = tile.bb
-                local bw, bh = bb:getWidth(), bb:getHeight()
-                local g = Framing.grayOf(bb, bw, bh)
-                local x0, y0, x1, y1, ink = Framing.boxOf(g, bw, bh)
-                if x0 and dim then
-                    samples[#samples + 1] = { page = p, box = { x0, y0, x1, y1 }, ink = ink, w = dim.w, h = dim.h }
-                end
+            pages[#pages + 1] = p
+            local d = doc:getNativePageDimensions(p)
+            if d then dims[#dims + 1] = { w = d.w, h = d.h } end
+        end
+    end
+    -- un escaneo con tamaños distintos no se puede encuadrar: se rechaza ya, sin pintar 40 páginas grandes
+    local _, _, varied = Framing.sizes(dims)
+    if varied then return nil, "tamanos" end
+    local t0 = os.time()
+    for i, p in ipairs(pages) do
+        -- salida temprana: si tras 10 páginas casi ninguna da caja (escaneo con papel gris, mucho ruido) no se sigue,
+        -- y nunca se deja la pantalla bloqueada más de ~45 s
+        if i > 10 and #samples < 3 then return nil, "pocas" end
+        if os.time() - t0 > Framing.MAX_SECONDS then break end
+        if progress then progress(i, #pages) end
+        local dim = doc:getNativePageDimensions(p)
+        -- gamma y saturación explícitas: renderPage no admite nil en ellas
+        local ok, tile = pcall(doc.renderPage, doc, p, nil, 1.1, 0, doc.GAMMA_NO_GAMMA or 1.0, 1.0)
+        if not ok then require("logger").warn("Biblioteca encuadre: no se pudo pintar la página", p, tile) end
+        if ok and tile and tile.bb then
+            local bb = tile.bb
+            local bw, bh = bb:getWidth(), bb:getHeight()
+            local g = Framing.grayOf(bb, bw, bh)
+            local x0, y0, x1, y1, ink = Framing.boxOf(g, bw, bh)
+            if x0 and dim then
+                samples[#samples + 1] = { page = p, box = { x0, y0, x1, y1 }, ink = ink, w = dim.w, h = dim.h }
             end
         end
     end

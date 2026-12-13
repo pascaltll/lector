@@ -129,7 +129,7 @@ function Biblioteca:frameHere()
     local Dialogs = require("biblioteca_dialogs")
     local Framing = require("biblioteca_framing")
     local path = self.ui.document.file
-    local espera = Dialogs.Alert:new{ text = "Midiendo las páginas del libro…\n(unos segundos; en un escaneo grande puede tardar casi medio minuto)" }
+    local espera = Dialogs.Alert:new{ text = "Midiendo las páginas del libro…\n(unos segundos; si el libro es grande, hasta un minuto)" }
     UIManager:show(espera)
     UIManager:forceRePaint()
     local ok, res, motivo = pcall(Framing.measure, self.ui.document)
@@ -139,7 +139,7 @@ function Biblioteca:frameHere()
         local razones = {
             tamanos = "Las páginas de este libro miden cosas distintas (como en un escaneo): una caja fija no encaja. "
                 .. "Se deja el recorte automático, que sí se adapta a cada página.",
-            pocas = "No encontré páginas de texto suficientes para medir.",
+            pocas = "No encontré páginas de texto suficientes para medir. Si es un escaneo, prueba los modos «Escaneado».",
             error = "No se pudo medir este documento.",
         }
         UIManager:show(Dialogs.Alert:new{ text = razones[motivo] or razones.error })

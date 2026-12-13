@@ -24,4 +24,5 @@ Sirve de base para `biblioteca_framing.lua` («Encuadrar este libro»).
 
 - Las láminas a sangre que quedan fuera de la caja pueden perder un borde. KOReader permite una caja por página
   concreta (`bbox[pagina]`), pero medir las 448 páginas llevaría demasiado; queda como mejora.
-- Medir un escaneo grande puede tardar casi medio minuto (se avisa en pantalla).
+- Medir un libro con páginas grandes puede tardar hasta un minuto (se avisa en pantalla). Si el tamaño de página varía
+  (escaneos) se rechaza al instante, sin pintar páginas.
