@@ -1394,6 +1394,7 @@ function ReaderBookmark:setBookmarkNote(item_or_index, is_new_note, new_note, ca
     input_dialog = InputDialog:new{
         title = _("Edit note"),
         description = "   " .. self:_getDialogHeader(annotation),
+        quote = annotation.text, -- el cuadro de Biblioteca lo muestra para ver sobre qué se escribe
         input = input_text,
         allow_newline = true,
         add_scroll_buttons = true,

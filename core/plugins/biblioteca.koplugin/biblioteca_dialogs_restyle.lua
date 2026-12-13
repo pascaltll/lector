@@ -28,6 +28,10 @@ local RULES = {
     { "ui/widget/multiconfirmbox", Dialogs.Multi, function(o) return plainText(o.text) end },
     { "ui/widget/radiobuttonwidget", Dialogs.Radio, function(o)
         return type(o.radio_buttons) == "table" and o.callback ~= nil end },
+    -- El cuadro de nota de un subrayado (y el de editar el texto subrayado): varias líneas a todo el alto libre.
+    -- Solo esos dos lo piden con `use_available_height`; el resto de InputDialog se queda como está.
+    { "ui/widget/inputdialog", Dialogs.Note, function(o)
+        return o.allow_newline and o.use_available_height and type(o.buttons) == "table" end },
     { "ui/widget/keyboardlayoutdialog", Dialogs.Layouts, function(o)
         return type(o.parent) == "table" and o.parent.keyboard ~= nil and o.keyboard_state ~= nil end },
     { "ui/widget/buttondialog", Sheet, function(o)
