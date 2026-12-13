@@ -99,8 +99,8 @@ end
 function Base:onShow()
     if not self.toast then shown_at = socket.gettime() end
     if self.fast_refresh and not self._fast then
-        -- Diálogo de solo texto (el diccionario): mientras está abierto, refresco rápido de Boox, como con el
-        -- teclado. Con el automático la tarjeta aparecía pasando por estados intermedios que se veían como ruido.
+        -- Opcional (`fast_refresh`): mientras el diálogo está abierto, refresco rápido de Boox (blanco y negro), como con
+        -- el teclado. Ningún diálogo lo usa ahora: con texto largo (la tarjeta de Wikipedia) el 1 bit sale áspero y sucio.
         self._fast = true
         require("biblioteca_boox").typing(true)
     end

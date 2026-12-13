@@ -66,7 +66,7 @@ local function showMore(hl, rest)
         rows[#rows + 1] = { { text = b.text, enabled = b.enabled, callback = function() b.callback() end } }
     end
     rows[#rows + 1] = { { text = "Cerrar", callback = function() clearSelection(hl) end } }
-    dlg = Dialogs.Sheet:new{ title = "Más opciones", buttons = rows, tap_close_callback = function() clearSelection(hl) end }
+    dlg = Dialogs.Sheet:new{ title = "Más opciones", buttons = rows, quiet_close = true, tap_close_callback = function() clearSelection(hl) end }
     hl.highlight_dialog = dlg
     UIManager:show(dlg)
 end

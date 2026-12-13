@@ -150,7 +150,7 @@ local function dictionary(rd, word, results, close_callback)
         end
     end
     dlg = Dialogs.Custom:new{
-        position = "bottom", fast_refresh = true,
+        position = "bottom", -- sin refresco rápido: en blanco y negro el texto largo (Wikipedia) sale áspero y con restos grises
         tap_close_callback = finished,
         builder = function(k, SW, SH)
             local PAPER = k.theme()
