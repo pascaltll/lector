@@ -120,5 +120,5 @@ function UI:exportNotes(subject, notes)
     end
     fh:write(table.concat(lines, "\n"))
     fh:close()
-    UIManager:show(InfoMessage:new{ text = "Notas guardadas en:\n" .. path .. "\n\nPuedes abrirlas desde el explorador de KOReader o copiarlas al ordenador." })
+    UIManager:show(InfoMessage:new{ text = "Notas guardadas en:\n" .. path .. "\n\nPuedes abrirlas desde el explorador de Lector o copiarlas al ordenador." })
 end

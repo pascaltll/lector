@@ -212,7 +212,7 @@ end
 
 -- Con qué se leen los libros de cada espacio. Por defecto: novelas en el lector de
 -- Boox (NeoReader); papers, apuntes y escaneados en KOReader (columnas, recorte, reflujo).
-local READERS = { neo = "Lector de Boox (NeoReader)", koreader = "KOReader" }
+local READERS = { neo = "Lector de Boox (NeoReader)", koreader = "Lector" }
 UI.READERS = READERS
 --- Lector para un libro (sin `path`: el elegido para el espacio). Los escaneados van
 -- siempre a KOReader: el lector de Boox los muestra sin limpiar ni adaptar.
@@ -239,7 +239,7 @@ function UI:openBook(path, page, reader)
             return
         end
         -- Sin respuesta: Boox suele "congelar" la app Biblioteca (la que pasa el libro al lector de Boox).
-        UIManager:show(InfoMessage:new{ text = "Se abre en KOReader\n\nEl lector de Boox no respondió: Boox ha "
+        UIManager:show(InfoMessage:new{ text = "Se abre en Lector\n\nEl lector de Boox no respondió: Boox ha "
             .. "congelado la app «Biblioteca». Ábrela una vez desde su icono, o quítala de las apps congeladas "
             .. "en los ajustes de aplicaciones de la Boox.", timeout = 6 })
     end

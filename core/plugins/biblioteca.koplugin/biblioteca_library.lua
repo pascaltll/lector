@@ -193,7 +193,7 @@ function UI:libActions(it)
     local other = self:readerFor(it.path) == "neo" and "koreader" or "neo"
     local buttons = {
         { { text = "Abrir", callback = function() UIManager:close(dlg); self:openBook(it.path) end } },
-        { { text = "Abrir en " .. (other == "neo" and "el lector de Boox" or "KOReader"), callback = function()
+        { { text = "Abrir en " .. (other == "neo" and "el lector de Boox" or "Lector"), callback = function()
             UIManager:close(dlg); self:openBook(it.path, nil, other)
         end } },
     }

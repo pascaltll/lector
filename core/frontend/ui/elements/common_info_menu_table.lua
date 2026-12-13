@@ -129,7 +129,7 @@ common_info.about = {
     keep_menu_open = true,
     callback = function()
         UIManager:show(InfoMessage:new{
-            text = T(_("KOReader %1\n\nA document viewer for E Ink devices.\n\nLicensed under Affero GPL v3. All dependencies are free software.\n\nhttp://koreader.rocks"), BD.ltr(Version:getCurrentRevision())),
+            text = "Lector " .. BD.ltr(Version:getCurrentRevision()) .. "\n\nLector de libros y documentos para tinta electrónica.\n\nSoftware libre (Affero GPL v3), basado en KOReader: http://koreader.rocks",
             icon = "koreader",
         })
     end

@@ -63,8 +63,16 @@ Returns a translation.
     local _ = require("gettext")
     local translation = _("A meaningful message.")
 --]]
+-- La app se llama Lector: los textos heredados (traducidos o no) salen con ese nombre.
+local function conNombreDeLaApp(texto)
+    if type(texto) == "string" and texto:find("KOReader", 1, true) then
+        return (texto:gsub("KOReader", "Lector"))
+    end
+    return texto
+end
+
 function GetText_mt.__call(gettext, msgid)
-    return gettext.translation[msgid] and gettext.translation[msgid][0] or gettext.translation[msgid] or gettext.wrapUntranslated(msgid)
+    return conNombreDeLaApp(gettext.translation[msgid] and gettext.translation[msgid][0] or gettext.translation[msgid] or gettext.wrapUntranslated(msgid))
 end
 
 --- Converts C logical operators to Lua.

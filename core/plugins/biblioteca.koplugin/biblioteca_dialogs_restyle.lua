@@ -66,7 +66,7 @@ function Dialogs.install(prepare, enabled)
                     return ours:new(c)
                 end)
                 if ok and res then return res end
-                if not ok then logger.warn("Biblioteca: diálogo de KOReader sin adaptar:", res) end
+                if not ok then logger.warn("Biblioteca: diálogo de Lector sin adaptar:", res) end
             end
             return orig(cls, o)
         end

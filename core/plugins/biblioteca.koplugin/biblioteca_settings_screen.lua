@@ -30,7 +30,7 @@ function UI:chooseView(path, for_scans)
                 if path then
                     local open_doc = self.plugin.ui and self.plugin.ui.document
                     if open_doc and open_doc.file == path then
-                        UIManager:show(InfoMessage:new{ text = "Este documento está abierto. Ciérralo primero, o cámbialo desde el menú de KOReader (icono de página)." })
+                        UIManager:show(InfoMessage:new{ text = "Este documento está abierto. Ciérralo primero, o cámbialo desde el menú de Lector (icono de página)." })
                         return
                     end
                     Reading.apply(path, p.id)
@@ -49,7 +49,7 @@ function UI:chooseView(path, for_scans)
         or (for_scans and "Cómo abrir los libros escaneados" or "Cómo abrir papers y slides (PDF)")
     local foot = ""
     if not path then
-        foot = for_scans and "\n\nSe aplica la primera vez que abres cada escaneado (PDF de fotos de páginas o DjVu), en los dos espacios. Siempre se abren en KOReader."
+        foot = for_scans and "\n\nSe aplica la primera vez que abres cada escaneado (PDF de fotos de páginas o DjVu), en los dos espacios. Siempre se abren en Lector."
             or "\n\nSe aplica al abrir cada documento por primera vez. Las slides siempre se ven enteras; las novelas no cambian."
     end
     dlg = ButtonDialog:new{
@@ -136,7 +136,7 @@ function UI:chooseScreen()
         lines[#lines + 1] = "• " .. r.name .. ": cada " .. (r.every == 1 and "página" or (r.every .. " páginas"))
     end
     dlg = ButtonDialog:new{
-        title = "Pantalla al leer en KOReader\n\nLa pantalla e-ink deja restos («fantasmas») de la página anterior. "
+        title = "Pantalla al leer en Lector\n\nLa pantalla e-ink deja restos («fantasmas») de la página anterior. "
             .. "Cada cierto número de páginas se limpia con un destello. En automático depende de lo que lees:\n"
             .. table.concat(lines, "\n") .. "\n\nDesde el panel de lectura también puedes «Limpiar pantalla» cuando quieras.",
         buttons = {
@@ -152,7 +152,7 @@ function UI:chooseScreen()
             { { text = "Cada 15 páginas" .. (every == 15 and "  ✓" or ""), callback = function()
                 UIManager:close(dlg); self.store:set("screen_every", 15); self:refresh("ui")
             end } },
-            { { text = "La de KOReader (igual para todo)" .. (not auto and not every and "  ✓" or ""), callback = function()
+            { { text = "La de Lector (igual para todo)" .. (not auto and not every and "  ✓" or ""), callback = function()
                 UIManager:close(dlg); self.store:set("screen_every", nil); self.store:set("screen_auto", false); self:refresh("ui")
             end } },
             { { text = "Cancelar", callback = function() UIManager:close(dlg) end } },
@@ -186,10 +186,10 @@ function UI:einkGuide()
         .. "Boox guarda la pantalla de cada app por separado (desliza desde la esquina inferior "
         .. "derecha, o Centro de control → Centro E-Ink). Biblioteca no puede cambiarlo por ti; "
         .. "quedó así:\n\n"
-        .. "• KOReader (Biblioteca, papers, escaneados): HD. Limpieza por toques en 50 (el máximo) "
+        .. "• Lector (Biblioteca, papers, escaneados): HD. Limpieza por toques en 50 (el máximo) "
         .. "y activa en segundo plano 1 h, para volver al mismo sitio después de leer en el lector de Boox.\n"
         .. "• Lector de Boox (novelas): Regal, sin limpiezas automáticas. Se ajusta en su propio "
         .. "menú → Actualizar.\n\n"
-        .. "Deja «Actualización completa al cambiar de página» apagada en KOReader: Biblioteca ya "
+        .. "Deja «Actualización completa al cambiar de página» apagada en Lector: Biblioteca ya "
         .. "decide cuándo limpiar según lo que lees. Si prefieres rapidez, elige Velocidad (deja más restos)." })
 end

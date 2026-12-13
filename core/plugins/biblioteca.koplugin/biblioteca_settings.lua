@@ -37,13 +37,13 @@ local function readingRows(self, study)
         study and { "Cómo abrir papers y slides",
             Reading.byId[self.store:get("study_view", "ancho")].name .. " · las slides se ven enteras",
             function() self:chooseView() end } or false,
-        { "Libros escaneados", Reading.byId[self.store:get("scan_view", "escaneado")].name .. " · se abren en KOReader",
+        { "Libros escaneados", Reading.byId[self.store:get("scan_view", "escaneado")].name .. " · se abren en Lector",
             function() self:chooseView(nil, true) end },
-        { "Pantalla al leer (KOReader)", self.store:get("screen_every")
+        { "Pantalla al leer (Lector)", self.store:get("screen_every")
             and ("Se limpia cada " .. (self.store:get("screen_every") == 1 and "página" or (self.store:get("screen_every") .. " páginas")))
             or self.store:get("screen_auto", true)
             and "Automática: limpia más a menudo escaneados y slides, menos las novelas"
-            or "La de KOReader, igual para todo", function() self:chooseScreen() end },
+            or "La de Lector, igual para todo", function() self:chooseScreen() end },
         { "Pantalla en Biblioteca", (function()
             for _, l in ipairs(Eink.LEVELS) do if l.id == Eink.level() then return l.name .. " · " .. l.desc end end
         end)(), function() self:chooseEink() end },
@@ -68,15 +68,15 @@ local function koreaderRows(self)
     return {
         { "Panel de lectura", self.store:get("reading_panel", true)
             and "Al tocar arriba o abajo en la página: contenidos, notas, letra, modo"
-            or "Desactivado: menús originales de KOReader", function() self:toggle("reading_panel", true, "Se aplica al abrir el próximo libro") end },
+            or "Desactivado: menús originales de Lector", function() self:toggle("reading_panel", true, "Se aplica al abrir el próximo libro") end },
         { "Barra de estado del libro", self.store:get("own_footer", true)
-            and "Capítulo, hora, página y progreso; al tocarla, el panel" or "La original de KOReader", function() self:toggle("own_footer", true, "Se aplica al abrir el próximo libro") end },
-        { "Avisos y menús de KOReader", self.store:get("restyle_koreader", true)
-            and "Con el estilo de Biblioteca" or "Los originales de KOReader", function() self:toggle("restyle_koreader", true) end },
+            and "Capítulo, hora, página y progreso; al tocarla, el panel" or "La original de Lector", function() self:toggle("own_footer", true, "Se aplica al abrir el próximo libro") end },
+        { "Avisos y menús de Lector", self.store:get("restyle_koreader", true)
+            and "Con el estilo de Biblioteca" or "Los originales de Lector", function() self:toggle("restyle_koreader", true) end },
         { "Teclado rápido", self.store:get("fast_typing", true)
             and "Al escribir, la pantalla responde antes (blanco y negro); al terminar se limpia"
             or "Con la calidad normal de la pantalla", function() self:toggle("fast_typing", true) end },
-        { "Explorador de archivos", "El de KOReader, para abrir cualquier archivo. Vuelve con «Biblioteca» en su menú",
+        { "Explorador de archivos", "El de Lector, para abrir cualquier archivo. Vuelve con «Biblioteca» en su menú",
             function() self.plugin:showExplorer() end },
     }
 end
@@ -190,8 +190,8 @@ function UI:chooseReader()
     dlg = ButtonDialog:new{
         title = "Leer " .. (self.store:isStudy() and "documentos" or "libros") .. " con\n\n"
             .. "Lector de Boox: el de tu Boox, con su aspecto y sus menús. Va muy bien con novelas (EPUB).\n"
-            .. "KOReader: mejor con papers a dos columnas y libros escaneados (recorte de márgenes, "
-            .. "columna a columna, texto adaptado, contraste). Los subrayados de «Notas» son los de KOReader.\n\n"
+            .. "Lector: mejor con papers a dos columnas y libros escaneados (recorte de márgenes, "
+            .. "columna a columna, texto adaptado, contraste). Los subrayados de «Notas» son los de Lector.\n\n"
             .. "Siempre puedes abrir un libro con el otro manteniéndolo pulsado.",
         buttons = buttons,
     }

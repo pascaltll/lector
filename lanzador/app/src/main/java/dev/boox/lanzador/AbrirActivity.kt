@@ -8,7 +8,7 @@ import android.os.StrictMode
 import android.widget.Toast
 
 /**
- * "Biblioteca": abre KOReader directamente en el plugin Biblioteca.
+ * "Biblioteca": abre Lector directamente en el plugin Biblioteca.
  *
  * KOReader lee la ruta del intent VIEW que lo abre. Le pasamos una ruta especial
  * que no existe en disco, /biblioteca/abrir/<marca de tiempo>, que el plugin
@@ -33,7 +33,15 @@ class AbrirActivity : Activity() {
                 false
             }
         }
-        if (!abierto) Toast.makeText(this, "Instala KOReader para usar Biblioteca", Toast.LENGTH_LONG).show()
+        if (!abierto) {
+            // Una app congelada por la Boox no se puede abrir desde otra: se dice cómo descongelarla.
+            val congelada = listOf("dev.boox.lector", "dev.boox.lector.dev").any {
+                try { !packageManager.getApplicationInfo(it, 0).enabled } catch (e: Exception) { false }
+            }
+            val aviso = if (congelada) "Lector está congelada. Descongélala en Aplicaciones → Configuración de congelación."
+                else "Instala Lector para usar Biblioteca"
+            Toast.makeText(this, aviso, Toast.LENGTH_LONG).show()
+        }
         finish()
     }
 }

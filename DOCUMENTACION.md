@@ -184,6 +184,10 @@ Biblioteca es la única "cara" de KOReader; lo de KOReader queda escondido o con
 
 ### App «Biblioteca» (lanzador) — `lanzador/`
 
+Si la Boox tiene Lector **congelada**, el icono no puede abrirla: avisa y hay que descongelarla
+en Aplicaciones → Configuración de congelación. En pantalla la app se llama siempre «Lector»
+(`core/frontend/gettext.lua` cambia el nombre en los textos heredados).
+
 App Android mínima (paquete `dev.boox.lanzador`, sin interfaz propia) con el icono de
 Biblioteca. Al tocarla abre KOReader **directamente en el plugin**:
 

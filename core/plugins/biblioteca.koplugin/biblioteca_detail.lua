@@ -164,7 +164,7 @@ function UI:page_detail(bodyH)
         add(flow(line, CW))
         if b.scanned then
             add(vs(12), para("Libro escaneado (fotos de las páginas). El PDF es el libro tal cual; "
-                .. "se abre en KOReader, que limpia el fondo, recorta márgenes y puede agrandar la letra. "
+                .. "se abre en Lector, que limpia el fondo, recorta márgenes y puede agrandar la letra. "
                 .. "Sus versiones EPUB o TXT son texto reconocido por ordenador y suelen tener errores.", "sans", 13, CW, nil, { color = MUTED }))
         end
     end
