@@ -138,6 +138,43 @@ function Note:onClose()
     return true
 end
 
+--[[--
+Ventana que se abre al tocar un subrayado con nota (sustituye al TextViewer «Nota» de KOReader):
+
+    NoteView:new{ title, text, quote, buttons_table = { { {text, callback}, … }, … } }
+
+Hoja inferior: título, el texto subrayado citado en gris, la nota bien visible y los cuatro botones en rejilla
+(Eliminar nota · Editar nota / Eliminar subrayado · Menú subrayar). Las notas largas se cortan con «…»; «Editar nota»
+las muestra enteras y con desplazamiento. Solo notas en texto plano (KOReader también admite HTML y Markdown: esas se dejan).
+--]]
+local NoteView = Dialogs.Sheet:extend{}
+
+function NoteView:build(k, SW, SH)
+    local M = k.px(28)
+    local CW = SW - 2 * M
+    local PAPER = k.theme()
+    local items = { k.vs(22) }
+    local function add(x) if x then items[#items + 1] = x end end
+    add(k.txt(self.title or "", "serif", 22, { bold = true, max_width = CW }))
+    if self.quote and self.quote ~= "" then
+        add(k.vs(8))
+        add(k.para("«" .. self.quote:gsub("%s+", " ") .. "»", "serif", 15, CW, k.px(96), { color = k.MUTED, bg = PAPER }))
+    end
+    add(k.vs(14))
+    add(k.rule(CW, k.thin(1.5)))
+    add(k.vs(14))
+    add(k.para(self.text or "", "sans", 19, CW, math.floor(SH * 0.34), { bg = PAPER }))
+    add(k.vs(22))
+    local lines = {}
+    for _, row in ipairs(self.buttons_table or {}) do
+        local line = {}
+        for _, btn in ipairs(row) do if btn.text then line[#line + 1] = btn end end
+        if #line > 0 then lines[#lines + 1] = line end
+    end
+    return self:buildGrid(k, SW, SH, items, lines, nil, CW, M)
+end
+
+Dialogs.NoteView = NoteView
 Dialogs.Note = Note
 
 end

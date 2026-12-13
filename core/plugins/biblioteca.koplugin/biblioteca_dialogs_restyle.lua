@@ -32,6 +32,9 @@ local RULES = {
     -- Solo esos dos lo piden con `use_available_height`; el resto de InputDialog se queda como está.
     { "ui/widget/inputdialog", Dialogs.Note, function(o)
         return o.allow_newline and o.use_available_height and type(o.buttons) == "table" end },
+    -- La ventana «Nota» al tocar un subrayado: solo la que marca el núcleo (`note_view`) y en texto plano.
+    { "ui/widget/textviewer", Dialogs.NoteView, function(o)
+        return o.note_view and not o.text_format and plainText(o.text) and type(o.buttons_table) == "table" end },
     { "ui/widget/keyboardlayoutdialog", Dialogs.Layouts, function(o)
         return type(o.parent) == "table" and o.parent.keyboard ~= nil and o.keyboard_state ~= nil end },
     { "ui/widget/buttondialog", Sheet, function(o)

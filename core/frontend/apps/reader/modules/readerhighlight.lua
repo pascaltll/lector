@@ -1307,6 +1307,7 @@ function ReaderHighlight:showHighlightNoteOrDialog(index)
         local textviewer
         textviewer = TextViewer:new{
             title = _("Note"),
+            note_view = true, quote = anno.text, -- Biblioteca dibuja esta ventana con su estilo (biblioteca_dialogs_note.lua)
             show_menu = note_format ~= nil,
             text = bookmark_note,
             text_format = note_format,
