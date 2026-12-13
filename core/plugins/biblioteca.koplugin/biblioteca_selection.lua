@@ -30,7 +30,7 @@ local STYLES = {
 -- Los botones principales: id de KOReader → texto nuestro, en el orden en que salen.
 local MAIN = {
     { { "02_highlight", "Subrayar", primary = true }, { "07_translate", "Traducir" }, { "06_dictionary", "Diccionario" } },
-    { { "04_add_note", "Nota" }, { "03_copy", "Copiar" }, { "12_search", "Buscar" } },
+    { { "04_add_note", "Subrayar y anotar" }, { "03_copy", "Copiar" }, { "12_search", "Buscar" } },
 }
 
 local function clean(text)

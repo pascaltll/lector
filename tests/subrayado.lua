@@ -43,5 +43,7 @@ check(reglas:find('"ui/widget/textviewer", Dialogs.NoteView', 1, true), "la vent
 check(reglas:find("o.note_view", 1, true), "solo se sustituye el TextViewer que marca note_view")
 check(resalte2:find("note_view = true, quote = anno.text", 1, true), "el núcleo marca la ventana «Nota» y pasa la cita")
 check(nota:find("Dialogs.NoteView = NoteView", 1, true), "existe NoteView")
+check(menu:find('"04_add_note", "Subrayar y anotar"', 1, true), "el botón de nota dice que también subraya")
+check(principal:find('"highlight_note_marker", "sidemark"', 1, true), "los subrayados con nota llevan un lápiz al margen por defecto")
 print(string.format("subrayado: %d comprobaciones, %d fallos", total, fallos))
 os.exit(fallos == 0 and 0 or 1)

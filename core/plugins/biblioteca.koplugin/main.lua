@@ -72,7 +72,7 @@ end
 --- Ajustes de KOReader que Biblioteca cambia una sola vez (luego se pueden cambiar a mano).
 local function koreaderDefaults()
     local v = store:get("koreader_defaults", 0)
-    if v >= 4 then return end
+    if v >= 6 then return end
     if v < 4 and G_reader_settings:readSetting("multiswipes_enabled") == nil then
         -- Los multideslizamientos de KOReader (⬅➡, ⬆➡…) disparan acciones por accidente al deslizar con el dedo
         -- (historial, marcadores, índice…). Apagados: deslizar solo pasa página. Se pueden activar en Ajustes → Gestos.
@@ -88,10 +88,19 @@ local function koreaderDefaults()
         -- Mantener pulsada una palabra abre el menú de subrayar (no el diccionario, que no viene instalado).
         G_reader_settings:saveSetting("highlight_action_on_single_word", true)
     end
+    if v < 6 then
+        local marker = G_reader_settings:readSetting("highlight_note_marker")
+        if marker == nil or marker == "sideline" then
+            -- Un subrayado con nota lleva un lápiz al margen (solo en su primera línea): sin él, con nota o sin nota
+            -- se ven iguales y no se sabe cuáles tienen algo escrito. (La línea lateral, en el color del subrayado, casi
+            -- no se veía en amarillo.) Se puede cambiar en Ajustes → Subrayado → marca de nota.
+            G_reader_settings:saveSetting("highlight_note_marker", "sidemark")
+        end
+    end
     -- Biblioteca es la pantalla de inicio: KOReader no abre además Favoritos/Historial debajo.
     G_reader_settings:saveSetting("start_with", "filemanager")
     G_reader_settings:flush()
-    store:set("koreader_defaults", 4)
+    store:set("koreader_defaults", 6)
 end
 
 --- El botón "Traducir" de una selección usa el traductor de la app Biblioteca,
