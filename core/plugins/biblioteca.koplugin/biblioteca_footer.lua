@@ -94,19 +94,34 @@ function Footer.install(ui, prepare, kit, actions, chosen)
         local rt = k.txt(table.concat(right, "  ·  "), "sans", 11, { color = k.MUTED })
         local lt = k.txt(chapter:gsub("%s+", " "), "sans", 11, { color = k.MUTED, max_width = CW - rt:getSize().w - k.px(16) })
         local line = k.row(lt, k.gap(CW - lt:getSize().w - rt:getSize().w), rt)
-        local barH = math.max(2, k.px(2.5))
-        local content = k.col(k.vs(4), k.bar(CW, barH, pct, ACCENT), k.vs(5), line)
+        -- Barra: relleno negro sobre pista blanca con un hilo fino debajo. Sin pista gris: en la pantalla de color
+        -- un gris que se vuelve a dibujar pasa por negro y la barra parecía llenarse entera antes de volver a su sitio.
+        local barH = math.max(3, k.px(3))
+        local top = k.col(k.vs(3), k.bar(CW, barH, pct, ACCENT, k.WHITE), k.rule(CW, k.thin(1)), k.vs(4))
+        local content = k.col(top, line)
         local dimen = Geom:new{ x = 0, y = SH - H, w = SW, h = H }
+        -- KOReader refresca `footer_content.dimen` tras cada página. Si el relleno no cambió ni un píxel, se
+        -- refresca solo la línea de texto (capítulo, páginas, hora) y la barra ni se toca; así no parpadea.
+        local fill = math.floor(pct * CW)
+        local same = self._bib_fill == fill and self._bib_width == CW
+        self._bib_fill, self._bib_width = fill, CW
+        local refresh = dimen
+        if same then
+            local bar_h = top:getSize().h
+            refresh = Geom:new{ x = 0, y = dimen.y + bar_h, w = SW, h = H - bar_h }
+        end
         -- fondo blanco, como la página (el papel crema del tema es para las pantallas de Biblioteca)
         local w = k.box(SW, H, k.row(k.gap(M), content), { bg = k.WHITE, valign = "top" })
         w:paintTo(bb, x + dimen.x, y + dimen.y)
-        if self.footer_content then self.footer_content.dimen = dimen end -- zona que KOReader refresca
+        self._bib_refresh = refresh -- lo que pide refrescar `skin.refresh_area`
+        if self.footer_content then self.footer_content.dimen = dimen end -- zona de la barra entera (para la pulsación larga)
     end
 
     -- Tocar la barra abre el panel de Biblioteca; mantenerla pulsada, «Ir a página».
     f.skin = {
         height = function() return H end,
         paint = paint,
+        refresh_area = function() return ui.view and ui.view.footer and ui.view.footer._bib_refresh end,
         tap = function() return actions.tap() end,
         hold = function() return actions.hold() end,
     }

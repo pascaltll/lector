@@ -17,5 +17,10 @@ for _, nombre in ipairs({ "Importante", "Duda", "Idea", "Vocabulario" }) do
     -- los nombres siguen en COLORS (la laptop etiqueta con ellos) pero ya no se dibujan en la pantalla
     check(not menu:find('k.txt%(c%[2%]'), "el menú no escribe el nombre del color " .. nombre)
 end
+local pie = leer("core/plugins/biblioteca.koplugin/biblioteca_footer.lua")
+local nucleo = leer("core/frontend/apps/reader/modules/readerfooter.lua")
+check(nucleo:find("skin.refresh_area", 1, true), "el núcleo pide a la skin la zona a refrescar")
+check(pie:find("refresh_area", 1, true), "la barra del pie la ofrece")
+check(not pie:find("k.bar(CW, barH, pct, ACCENT)", 1, true), "la barra del pie ya no usa pista gris")
 print(string.format("subrayado: %d comprobaciones, %d fallos", total, fallos))
 os.exit(fallos == 0 and 0 or 1)

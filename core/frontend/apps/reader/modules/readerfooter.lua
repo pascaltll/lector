@@ -995,6 +995,7 @@ end
 -- (cuándo se muestra, cuándo se actualiza, cuánto sitio reserva). Campos, todos opcionales:
 --   skin.height()                 alto que ocupa la barra
 --   skin.paint(footer, bb, x, y)  dibuja la barra
+--   skin.refresh_area()           zona (Geom) que hay que refrescar tras dibujar, o nil para toda la barra
 --   skin.tap() / skin.hold()      lo que hacen un toque y una pulsación larga (devuelven true si lo atienden)
 function ReaderFooter:paintTo(bb, x, y)
     local skin = self.skin
@@ -2358,7 +2359,10 @@ function ReaderFooter:_updateFooterText(force_repaint, full_repaint)
             UIManager:widgetRepaint(self.view.footer, 0, 0)
             -- We've painted it first to ensure self.footer_content.dimen is sane
             UIManager:setDirty(nil, function()
-                return self.view.currently_scrolling and "fast" or "ui", self.footer_content.dimen
+                -- Lector: `skin.refresh_area()` puede pedir solo una parte de la barra (la línea de texto, si la barra
+                -- de avance no cambió), para que lo que no cambia no parpadee en la pantalla de color.
+                local area = self.skin and self.skin.refresh_area and self.skin.refresh_area()
+                return self.view.currently_scrolling and "fast" or "ui", area or self.footer_content.dimen
             end)
         else
             -- If the footer is invisible or might be hidden behind another widget, we need to repaint the full ReaderUI stack.

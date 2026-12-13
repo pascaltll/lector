@@ -190,11 +190,11 @@ local function button(text, cb, o)
     }), cb)
 end
 
-local function bar(w, h, pct, fill)
+local function bar(w, h, pct, fill, track)
     return ProgressWidget:new{
         width = w, height = h, percentage = math.max(0, math.min(1, pct or 0)),
         bordersize = 0, radius = 0, margin_h = 0, margin_v = 0,
-        fillcolor = fill or BLACK, bgcolor = TRACK,
+        fillcolor = fill or BLACK, bgcolor = track or TRACK,
     }
 end
 
