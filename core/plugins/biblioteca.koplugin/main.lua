@@ -72,7 +72,12 @@ end
 --- Ajustes de KOReader que Biblioteca cambia una sola vez (luego se pueden cambiar a mano).
 local function koreaderDefaults()
     local v = store:get("koreader_defaults", 0)
-    if v >= 3 then return end
+    if v >= 4 then return end
+    if v < 4 and G_reader_settings:readSetting("multiswipes_enabled") == nil then
+        -- Los multideslizamientos de KOReader (⬅➡, ⬆➡…) disparan acciones por accidente al deslizar con el dedo
+        -- (historial, marcadores, índice…). Apagados: deslizar solo pasa página. Se pueden activar en Ajustes → Gestos.
+        G_reader_settings:makeFalse("multiswipes_enabled")
+    end
     if v < 3 then
         -- Idiomas del teclado (tecla del mundo): español, inglés y ruso, solo si el usuario no eligió otros.
         local chosen = G_reader_settings:readSetting("keyboard_layouts")
@@ -86,7 +91,7 @@ local function koreaderDefaults()
     -- Biblioteca es la pantalla de inicio: KOReader no abre además Favoritos/Historial debajo.
     G_reader_settings:saveSetting("start_with", "filemanager")
     G_reader_settings:flush()
-    store:set("koreader_defaults", 3)
+    store:set("koreader_defaults", 4)
 end
 
 --- El botón "Traducir" de una selección usa el traductor de la app Biblioteca,
@@ -127,6 +132,11 @@ function Biblioteca:init()
     self.ui.menu:registerToMainMenu(self)
     if self.ui.document then
         Marks.install(self.ui.document)
+        -- Gesto «Atrás» del sistema (deslizar desde el borde, tecla Atrás): a Biblioteca, sin «historial vacío».
+        if self.ui.back then
+            local ui = self.ui
+            self.ui.back.skin = { leave = function() ui:onHome(); return true end }
+        end
         self:offlineTranslate()
         if store:get("reading_panel", true) then self:registerPanel() end
         require("biblioteca_reader").hookSearch(self.ui, function() return store:get("restyle_koreader", true) end)

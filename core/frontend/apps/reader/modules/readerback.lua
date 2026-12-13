@@ -121,6 +121,13 @@ function ReaderBack:onBack()
         return true
     end
 
+    -- Lector: `self.skin.leave()` (lo pone el plugin Biblioteca) atiende el gesto «Atrás» del sistema: primero vuelve
+    -- al sitio anterior si se saltó por un enlace, y si no hay historial sale a Biblioteca, sin avisos ni preguntas.
+    if self.skin and self.skin.leave then
+        if self.ui.link:onGoBackLink(false) then return true end
+        return self.skin.leave()
+    end
+
     local back_in_reader = G_reader_settings:readSetting("back_in_reader", "previous_location")
     local back_to_exit = G_reader_settings:readSetting("back_to_exit", "prompt")
 
