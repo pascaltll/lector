@@ -17,7 +17,8 @@ local function plainText(t) return type(t) == "string" end
 
 local RULES = {
     { "ui/widget/infomessage", Alert, function(o)
-        return plainText(o.text) and not o.is_infomessage and not o.image end }, -- is_infomessage: Trapper
+        -- invisible: es el «Abriendo archivo» que se pide oculto (ya mostramos el nuestro)
+        return plainText(o.text) and not o.is_infomessage and not o.image and not o.invisible end }, -- is_infomessage: Trapper
     { "ui/widget/confirmbox", Confirm, function(o)
         return plainText(o.text) and not o.other_buttons and not o.keep_dialog_open end },
     { "ui/widget/notification", Toast, function(o) return plainText(o.text) end },

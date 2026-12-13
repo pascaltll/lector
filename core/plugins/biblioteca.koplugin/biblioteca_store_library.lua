@@ -159,7 +159,7 @@ function Store:marks(path)
         local text = a.text ~= "" and a.text or nil
         local note = a.note ~= "" and a.note or nil
         if text or note then
-            out[#out + 1] = { text = text, note = note, page = a.page,
+            out[#out + 1] = { text = text, note = note, page = a.page, datetime = a.datetime,
                 pageno = a.pageno or (type(a.page) == "number" and a.page) or nil }
         end
     end

@@ -48,7 +48,7 @@ local faces = {}
 local function px(n) return math.floor(n * K + 0.5) end
 local function thin(n) return math.max(1, px(n)) end
 
-local FONT_FILES = { serif = "Literata-Regular.ttf", sans = "cfont", sansb = "NotoSans-Bold.ttf" }
+local FONT_FILES = { serif = "Literata-Regular.ttf", sans = "cfont", sansb = "NotoSans-Bold.ttf", serifi = "NotoSerif-Italic.ttf" }
 
 --- Tipografía a un tamaño de la maqueta (Font:getFace vuelve a escalar por DPI).
 local function face(kind, n)
@@ -245,7 +245,7 @@ Dialogs.kit = {
 local Kit = {
     PAPER = PAPER, ACCENT = ACCENT,
     BLACK = BLACK, WHITE = WHITE, MUTED = MUTED, SOFT = SOFT, hex = hex, px = px,
-    thin = thin, face = face, Fixed = Fixed, tap = tap, pack = pack, adder = adder, col = col, row = row, rowTop = rowTop,
+    thin = thin, face = face, Fixed = Fixed, tap = tap, TRACK = TRACK, pack = pack, adder = adder, col = col, row = row, rowTop = rowTop,
     vs = vs, hs = hs, gap = gap, vgap = vgap, rule = rule, box = box, txt = txt, para = para,
     label = label, pill = pill, button = button, bar = bar, flow = flow, measure = measure,
 }

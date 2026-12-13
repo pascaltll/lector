@@ -180,11 +180,11 @@ function UI:turn(d)
     if self.screen == "browse" then
         self:browseTurn(d)
     elseif self.screen == "results" and self.st.results then
-        local pages = math.max(1, math.ceil(#self:visibleResults() / 8))
+        local pages = self.res_pages or 1
         local p = math.max(1, math.min(pages, (self.st.page or 1) + d))
         if p ~= self.st.page then self.st.page = p; self:refresh(Eink.page(true)) end
     elseif (self.screen == "library" or self.screen == "subject" or self.screen == "queue"
-            or self.screen == "notes" or self.screen == "settings") and self.lib_pages then
+            or self.screen == "notes" or self.screen == "settings" or self.screen == "home" or self.screen == "booknotes") and self.lib_pages then
         local p = math.max(1, math.min(self.lib_pages, self.lib_page + d))
         if p ~= self.lib_page then self.lib_page = p; self:refresh(Eink.page(self:hasImages())) end
     end
@@ -193,12 +193,17 @@ end
 --- ¿La pantalla actual muestra portadas reales (imágenes en color, dejan más restos)?
 function UI:hasImages()
     local s = self.screen
-    if s == "results" or s == "detail" or s == "browse" then return true end
-    return not self.store:isStudy() and (s == "home" or s == "library")
+    local study = self.store:isStudy()
+    if s == "detail" or s == "browse" then return true end
+    if s == "results" then return study end -- en Lectura los resultados son solo texto
+    return not study and s == "home"
 end
 
 function UI:tab(id)
     if id == "results" and not self.st.results and not self.st.searching then
+        -- sin búsqueda todavía: la página queda detrás (sin destello propio) y se abre el teclado
+        self.screen = id
+        self:refresh("ui")
         self:askSearch()
     else
         self:go(id)
@@ -249,24 +254,32 @@ function UI:openBook(path, page, reader)
 end
 
 ----------------------------------------------------------------- marco
+--- Raya doble de la cabecera.
+function UI:doubleRule(w)
+    return col(rule(w, thin(1)), vgap(thin(2)), rule(w, thin(1)))
+end
+
 function UI:header()
     local W = Kit.screen()
     local h, m = px(HEADER), px(MARGIN)
+    local CW = W - 2 * m
+    local line = self:doubleRule(CW)
+    local inner = h - line:getSize().h
     local left
-    if self.screen == "detail" then
-        local t = txt("‹  Volver", "sansb", 15, { color = WHITE })
-        left = tap(box(t:getSize().w + px(20), h, t), function() self:back() end)
+    if self.screen == "detail" or self.screen == "booknotes" then
+        local t = txt("‹  Volver", "sansb", 15)
+        left = tap(box(t:getSize().w + px(20), inner, t), function() self:back() end)
     else
-        left = txt("B I B L I O T E C A   ·   " .. self:M().name:gsub(".", "%0 "), "sansb", 13, { color = WHITE })
+        left = txt("Lector", "serifi", 24)
     end
-    local ct = txt("×", "sans", 22, { color = WHITE })
-    local right = tap(box(ct:getSize().w + px(24), h, ct, { align = "right" }), function() self.plugin:leave() end)
-    local st = txt(self:M().switch, "sansb", 12, { color = WHITE })
-    local switch = tap(box(st:getSize().w + px(24), px(32), st, { border = thin(1.5), border_color = WHITE, align = "center", radius = px(16) }),
-        function() self:switchMode() end)
-    local bg = hex(self:M().header)
-    return box(W, h, row(gap(m), left, gap(W - 2 * m - left:getSize().w - switch:getSize().w - px(12) - right:getSize().w),
-        switch, hs(12), right), { bg = bg })
+    local ct = txt("×", "sans", 22)
+    local right = tap(box(ct:getSize().w + px(24), inner, ct, { align = "right" }), function() self.plugin:leave() end)
+    -- los dos espacios a la vista: el actual en negrita; tocar cambia
+    local study = self.store:isStudy()
+    local modes = row(txt("Lectura", study and "sans" or "sansb", 13), txt("  ·  ", "sans", 13), txt("Estudio", study and "sansb" or "sans", 13))
+    local switch = tap(box(modes:getSize().w + px(16), inner, modes, { align = "center" }), function() self:switchMode() end)
+    return box(W, h, col(row(gap(m), left, gap(CW - left:getSize().w - switch:getSize().w - px(8) - right:getSize().w),
+        switch, hs(8), right), row(gap(m), line)), { bg = Kit.PAPER, valign = "top" })
 end
 
 function UI:nav()
@@ -274,30 +287,29 @@ function UI:nav()
     local PAPER, ACCENT = Kit.PAPER, Kit.ACCENT
     local h, sep = px(NAV), thin(1)
     local active = self.screen == "detail" and self.detail.from or self.screen
-    if active == "subject" then active = "home" end
+    if active == "subject" or active == "booknotes" then active = "home" end
     if active == "browse" then active = "results" end
     local tabs = self:M().tabs
     local n = #tabs
-    local cw = math.floor((W - (n - 1) * sep) / n)
+    local cw = math.floor(W / n)
     local cells = {}
     for i, t in ipairs(tabs) do
         local on = t[1] == active
-        local w = (i == n) and (W - (n - 1) * sep - (n - 1) * cw) or cw
-        if i > 1 then cells[#cells + 1] = LineWidget:new{ dimen = Geom:new{ w = sep, h = h - thin(2) }, background = BLACK } end
-        cells[#cells + 1] = tap(box(w, h - thin(2), txt(t[2], on and "sansb" or "sans", 14, { color = on and WHITE or BLACK }),
-            { bg = on and ACCENT or PAPER, align = "center" }), function() self:tab(t[1]) end)
+        local w = (i == n) and (W - (n - 1) * cw) or cw
+        local icon = ImageWidget:new{ file = self.plugin.path .. "/icons/" .. t[1] .. (on and "-w" or "") .. ".svg",
+            width = px(22), height = px(22), alpha = true }
+        local content = VerticalGroup:new{ align = "center", icon, vgap(px(3)), txt(t[2], on and "sansb" or "sans", 12, { color = on and WHITE or BLACK }) }
+        cells[#cells + 1] = tap(box(w, h - sep, content, { bg = on and ACCENT or PAPER, align = "center" }), function() self:tab(t[1]) end)
     end
     cells.align = "center"
-    return col(rule(W, thin(2)), HorizontalGroup:new(cells))
+    return col(rule(W, sep), HorizontalGroup:new(cells))
 end
 
 function UI:searchField(query)
-    local t = txt(query or self:M().hint, "sans", 17,
-        { color = query and BLACK or SOFT, max_width = self.CW - px(140) })
-    local action = txt("BUSCAR", "sansb", 12)
-    local inner = self.CW - 2 * thin(2)
-    return tap(box(self.CW, px(56), row(hs(18), t, gap(inner - px(36) - t:getSize().w - action:getSize().w), action),
-        { border = thin(2) }), function() self:askSearch() end)
+    local b = thin(2)
+    local inner = self.CW - 2 * b
+    local t = txt(query or self:M().hint, "serif", 19, { color = query and BLACK or SOFT, max_width = inner - px(32) })
+    return tap(box(self.CW, px(54), row(hs(16), t), { border = b }), function() self:askSearch() end)
 end
 
 function UI:labelRow(left, right, cb)

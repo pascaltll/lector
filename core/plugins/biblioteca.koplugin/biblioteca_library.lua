@@ -14,6 +14,9 @@ local vs, hs, gap, vgap, rule, box, txt = Kit.vs, Kit.hs, Kit.gap, Kit.vgap, Kit
 local para, pill, button, bar, flow, measure, percent = Kit.para, Kit.pill, Kit.button, Kit.bar, Kit.flow, Kit.measure, Kit.percent
 local shortAuthor, norm, surname = Kit.shortAuthor, Kit.norm, Kit.surname
 local UI = require("biblioteca_ui")
+local Geom = require("ui/geometry")
+local LineWidget = require("ui/widget/linewidget")
+local label, TRACK = Kit.label, Kit.TRACK
 
 ----------------------------------------------------------------- Mis libros
 local LIB_FILTERS = { { nil, "Todos" }, { "reading", "Leyendo" }, { "new", "Sin empezar" }, { "done", "Terminados" } }
@@ -82,7 +85,67 @@ function UI:chooseSort()
     UIManager:show(dlg)
 end
 
+--- Lectura: tus libros por estado, en lista de texto. Tocar abre; mantener, más opciones.
+function UI:page_shelf(bodyH)
+    local CW, items = self.CW, {}
+    local add = Kit.adder(items)
+    add(vs(16))
+    if self.store:get("cloud") then
+        local syncing = self.st.syncing
+        add(button(syncing and "Sincronizando…" or "Sincronizar", function()
+            if not self.st.syncing then self:syncCloud() end
+        end, { w = CW, h = px(44) }), vs(14))
+    end
+    if self.st.dl then add(self:dlCard(self.st.dl, CW, true), vs(14)) end
+
+    local lib = self:lib()
+    if #lib == 0 then
+        add(vs(20), para(self:M().empty .. self.store:downloadDir() .. ".", "sans", 15, CW, nil, { color = MUTED }))
+        self.lib_pages = 1
+        return items
+    end
+    local reading, new, done = {}, {}, {}
+    for _, it in ipairs(lib) do
+        -- menos de un 1 % es haberlo ojeado
+        local to = it.state == "done" and done or (it.state == "reading" and it.pct >= 0.01) and reading or new
+        to[#to + 1] = it
+    end
+    table.sort(reading, function(x, y) return x.read_at > y.read_at end)
+    self:sortList(new)
+    self:sortList(done)
+
+    local rowH = px(56)
+    local function entry(it)
+        local right = txt(it.state == "done" and "✓" or (it.state == "reading" and it.pct >= 0.01) and percent(it.pct) or "›", "sansb", 14)
+        local tw = CW - right:getSize().w - px(16)
+        local info = col(txt(it.title, "serif", 18, { max_width = tw }), vs(2),
+            txt(shortAuthor(it) ~= "" and shortAuthor(it) or it.format, "sans", 12, { color = MUTED, max_width = tw }))
+        return col(tap(box(CW, rowH - thin(1), row(info, gap(CW - info:getSize().w - right:getSize().w), right)),
+            function() self:openBook(it.path) end, function() self:libActions(it) end),
+            LineWidget:new{ dimen = Geom:new{ w = CW, h = thin(1) }, background = TRACK })
+    end
+    local blocks, sortShown = {}, false
+    for _, g in ipairs({ { "LEYENDO", reading }, { "POR EMPEZAR", new }, { "TERMINADOS", done } }) do
+        for i, it in ipairs(g[2]) do
+            if i == 1 then -- el rótulo va pegado a su primer libro para no quedar solo al final de una página
+                local head = label(g[1] .. "  ·  " .. #g[2])
+                if not sortShown then
+                    sortShown = true
+                    local order = txt("Orden: " .. self:sortName() .. " ▾", "sansb", 12)
+                    head = row(head, gap(CW - head:getSize().w - order:getSize().w), tap(order, function() self:chooseSort() end))
+                end
+                blocks[#blocks + 1] = col(vs(#blocks > 0 and 16 or 0), head, vs(4), entry(it))
+            else
+                blocks[#blocks + 1] = entry(it)
+            end
+        end
+    end
+    self:pagedBlocks(blocks, bodyH, items)
+    return items
+end
+
 function UI:page_library(bodyH)
+    if not self.store:isStudy() then return self:page_shelf(bodyH) end
     local CW, items = self.CW, {}
     local add = Kit.adder(items)
     local title = txt(self:M().lib_title, "serif", 34, { bold = true })

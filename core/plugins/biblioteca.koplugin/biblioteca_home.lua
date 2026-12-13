@@ -1,5 +1,5 @@
 --[[--
-Inicio: «Seguir leyendo», estantería y descubrir (Lectura) o el escritorio de materias (Estudio).
+Inicio: el último libro con sus notas (Lectura) o el escritorio de materias (Estudio).
 
 Añade sus métodos a la ventana de Biblioteca (biblioteca_ui).
 --]]
@@ -34,57 +34,76 @@ function UI:searchLine(boxed)
     return col(row(field, lang), rule(CW, thin(2)))
 end
 
------------------------------------------------------------------ Inicio · Lectura (librería)
+----------------------------------------------------------------- Inicio · Lectura
+-- El último subrayado del libro que estás leyendo y, al pie, el libro. Sin subrayados, el libro en grande.
 function UI:home_reading(bodyH)
     local CW, items, m = self.CW, {}, self:M()
     local add = Kit.adder(items)
+    self.lib_pages = 1
 
-    add(vs(22), para(m.greeting, "serif", 32, CW, nil, { bold = true }), vs(10))
-    add(self:searchLine(false))
-
-    -- El libro que estás leyendo, en grande
     local last = self.store:lastRead()
-    if last then
-        local open = function() self:openBook(last.path) end
-        local cW = px(150)
-        local cH = math.floor(cW * 1.5)
-        local rW = CW - cW - px(22)
-        local top = col(label(m.continue), vs(8),
-            para(last.title, "serif", 24, rW, math.floor(px(24) * 1.3) * 3, { bold = true, lh = 0.1 }), vs(6),
-            txt(shortAuthor(last), "sans", 14, { color = MUTED, max_width = rW }))
-        local bottom = col(
-            last.pct > 0 and row(bar(rW - px(64), px(6), last.pct), hs(10), txt(percent(last.pct), "sansb", 13))
-                or txt("Sin empezar", "sansb", 13, { color = MUTED }),
-            vs(12),
-            button(last.pct > 0 and "Seguir leyendo" or "Empezar a leer", open, { primary = true, w = rW, h = px(48), size = 16 }))
-        add(vs(22), rowTop(tap(self:cover(last, cW, cH), open), hs(22),
-            col(top, vgap(cH - top:getSize().h - bottom:getSize().h), bottom)))
+    if not last then
+        add(vs(120), para(m.greeting, "serif", 28, CW, nil, { bold = true, align = "center" }), vs(28),
+            button("Ver mis libros", function() self:go("library") end, { primary = true, w = CW, h = px(52), size = 16 }))
+        return items
     end
 
-    -- Tu estantería: portadas grandes sobre una balda
-    local lib, shelf = self:lib(), {}
-    for _, it in ipairs(lib) do
-        if not last or it.path ~= last.path then shelf[#shelf + 1] = it end
+    local open = function() self:openBook(last.path) end
+    local action = button(last.pct > 0 and "Seguir leyendo" or "Empezar a leer", open, { primary = true, w = CW, h = px(50), size = 16 })
+    local progress = last.pct >= 0.01 and (percent(last.pct) .. " leído") or "Recién empezado"
+    local marks = self.store:marks(last.path)
+    table.sort(marks, function(x, y) return (x.datetime or "") > (y.datetime or "") end)
+    local mk = marks[1]
+    local discover = self.store:get("home_discover", false) and self:discoverBlock()
+
+    if not mk then
+        local cW = px(220)
+        local cH = math.floor(cW * 1.5)
+        local function centered(w) return box(CW, w:getSize().h, w, { align = "center" }) end
+        add(vs(36), centered(tap(self:cover(last, cW, cH), open)), vs(22),
+            para(last.title, "serif", 28, CW, math.floor(px(28) * 1.3) * 2, { bold = true, lh = 0.1, align = "center" }), vs(6),
+            para(shortAuthor(last), "sans", 15, CW, math.floor(px(15) * 1.4), { align = "center" }), vs(6),
+            para(progress, "sans", 13, CW, math.floor(px(13) * 1.4), { color = MUTED, align = "center" }))
+        local tail = col(discover, discover and vs(16), action)
+        add(vgap(bodyH - measure(items) - tail:getSize().h - px(24)), tail)
+        return items
     end
-    local discover = self:discoverBlock()
-    add(vs(22), self:labelRow("TU ESTANTERÍA  ·  " .. #lib, #lib > 0 and "Ver todos →" or nil, function() self:go("library") end), vs(10))
-    if #lib == 0 then
-        add(para(m.empty .. self.store:downloadDir(), "sans", 14, CW, nil, { color = MUTED }))
-    elseif #shelf > 0 then
-        local g = px(14)
-        local cw = math.floor((CW - 3 * g) / 4)
-        local room = bodyH - measure(items) - px(8) - px(22) - discover:getSize().h
-        local ch = math.max(px(60), math.min(math.floor(cw * 1.5), room))
-        local cells = { align = "bottom" }
-        for i = 1, math.min(4, #shelf) do
-            local it = shelf[i]
-            if i > 1 then cells[#cells + 1] = gap(g) end
-            cells[#cells + 1] = tap(self:cover(it, cw, ch), function() self:openBook(it.path) end, function() self:libActions(it) end)
-        end
-        add(HorizontalGroup:new(cells), box(CW, px(8), nil, { bg = BLACK }))
+
+    local foot
+    do
+        local cW, cH = px(72), px(108)
+        local tw = CW - cW - px(18)
+        local info = col(
+            para(last.title, "serif", 22, tw, math.floor(px(22) * 1.3) * 2, { bold = true, lh = 0.1 }), vs(4),
+            txt(shortAuthor(last), "sans", 14, { max_width = tw }), vs(6),
+            txt(progress, "sans", 13, { color = MUTED }))
+        foot = col(discover, discover and vs(16), self:doubleRule(CW), vs(20),
+            tap(row(self:cover(last, cW, cH), hs(18), info), open), vs(18), action)
     end
-    add(vs(22), discover)
+
+    add(vs(30), label("ÚLTIMO SUBRAYADO"), vs(16))
+    local room = bodyH - measure(items) - foot:getSize().h - px(20)
+    local goto_mark = function() self:openBook(last.path, mk.page or mk.pageno) end
+    local note = mk.text and mk.note and para("Tu nota: " .. mk.note, "serifi", 16, CW, math.floor(px(16) * 1.4) * 3, { lh = 0.2 })
+    local link = txt((mk.pageno and ("p. " .. mk.pageno .. "  ·  ") or "")
+        .. (#marks > 1 and ("Ver las " .. #marks .. " notas del libro ›") or "Ver las notas del libro ›"), "sansb", 13)
+    local quoteRoom = room - (note and (note:getSize().h + px(16)) or 0) - px(50)
+    local quote = para(mk.text and ("“" .. mk.text .. "”") or mk.note, "serif", 28, CW, quoteRoom, { lh = 0.3 })
+    add(quote and tap(quote, goto_mark), note and vs(16), note, vs(8),
+        tap(box(link:getSize().w + px(20), px(40), link), function()
+            self.booknotes = { path = last.path, title = last.title }
+            self:go("booknotes")
+        end))
+    add(vgap(bodyH - measure(items) - foot:getSize().h - px(20)), foot)
     return items
+end
+
+--- Todas las notas del libro del inicio.
+function UI:page_booknotes(bodyH)
+    local CW, items = self.CW, {}
+    Kit.adder(items)(vs(18))
+    local marks = self.store:marks(self.booknotes.path)
+    return self:notesList({ { doc = self.booknotes, marks = marks } }, bodyH, items, false)
 end
 
 ----------------------------------------------------------------- Inicio · Estudio (escritorio)

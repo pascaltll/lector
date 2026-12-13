@@ -12,7 +12,7 @@ local Jobs = require("biblioteca_jobs")
 local Sources = require("biblioteca_sources")
 local Kit = require("biblioteca_kit")
 local BLACK, MUTED, SOFT, px, thin, tap = Kit.BLACK, Kit.MUTED, Kit.SOFT, Kit.px, Kit.thin, Kit.tap
-local col, row, vs, gap, vgap, rule, box = Kit.col, Kit.row, Kit.vs, Kit.gap, Kit.vgap, Kit.rule, Kit.box
+local col, row, vs, hs, gap, vgap, rule, box, label = Kit.col, Kit.row, Kit.vs, Kit.hs, Kit.gap, Kit.vgap, Kit.rule, Kit.box, Kit.label
 local txt, para, pill, flow, measure, langName, shortAuthor, button = Kit.txt, Kit.para, Kit.pill, Kit.flow, Kit.measure, Kit.langName, Kit.shortAuthor, Kit.button
 local UI = require("biblioteca_ui")
 
@@ -111,55 +111,95 @@ function UI:visibleResults()
     return out
 end
 
+--- Filtrar los resultados por fuente.
+function UI:chooseResultFilter()
+    local st, dlg = self.st, nil
+    local counts = {}
+    for _, b in ipairs(st.results) do counts[b.source_id] = (counts[b.source_id] or 0) + 1 end
+    local function pick(id)
+        UIManager:close(dlg); st.filter, st.page = id, 1; self:refresh("ui")
+    end
+    local buttons = { { { text = "Todas · " .. #st.results .. (st.filter == nil and "  ✓" or ""), callback = function() pick(nil) end } } }
+    for _, src in ipairs(Sources.list) do
+        if counts[src.id] then
+            buttons[#buttons + 1] = { { text = src.name .. " · " .. counts[src.id] .. (st.filter == src.id and "  ✓" or ""),
+                callback = function() pick(src.id) end } }
+        end
+    end
+    buttons[#buttons + 1] = { { text = "Explorar catálogos ›", callback = function() UIManager:close(dlg); self:exploreCatalogs() end } }
+    buttons[#buttons + 1] = { { text = "Cancelar", callback = function() UIManager:close(dlg) end } }
+    dlg = Dialogs.Sheet:new{ title = "Fuentes", buttons = buttons }
+    UIManager:show(dlg)
+end
+
 function UI:page_results(bodyH)
     local CW, st, items = self.CW, self.st, {}
     local add = Kit.adder(items)
+    self.res_pages = 1
 
-    add(vs(16), self:searchField(st.query), vs(14))
+    local function link(text, cb)
+        local t = txt(text .. " ▾", "sansb", 13)
+        return tap(box(t:getSize().w + px(8), px(36), t), cb)
+    end
+    local source = "todas"
+    if st.filter and Sources.byId[st.filter] then source = Sources.byId[st.filter].name end
+    add(vs(20), self:searchField(st.query), vs(6), row(
+        link("en " .. langName(self.store:lang()), function() self:chooseLang() end), hs(20),
+        link("Fuentes: " .. source, function() if st.results then self:chooseResultFilter() else self:chooseSources() end end)))
+
     if st.searching then
         local names = {}
         for _, s in ipairs(self:enabledSources()) do names[#names + 1] = s.name end
         add(vs(90), para("Buscando «" .. st.query .. "»…", "serif", 24, CW, nil, { align = "center", bold = true }), vs(10),
-            para("en " .. (#names > 1 and (table.concat(names, ", ", 1, #names - 1) .. " y " .. names[#names]) or names[1]) .. " · " .. langName(self.store:lang()) ..
+            para("en " .. (#names > 1 and (table.concat(names, ", ", 1, #names - 1) .. " y " .. names[#names]) or names[1]) ..
                 "\nPuedes seguir navegando mientras tanto.", "sans", 14, CW, nil, { align = "center", color = MUTED }))
         return items
     end
     if not st.results then
-        add(vs(60), para("Escribe arriba qué quieres leer.", "serif", 22, CW, nil, { align = "center" }), vs(24),
-            para("O explora tus catálogos (Komga, Kavita, Calibre…) carpeta por carpeta.", "sans", 14, CW, nil, { align = "center", color = MUTED }), vs(14),
-            button("Explorar catálogos", function() self:exploreCatalogs() end, { w = CW, h = px(52), size = 16 }))
+        add(vs(70), para("Escribe arriba qué quieres leer.", "serif", 22, CW, nil, { align = "center" }))
+        local tail = col(para("O recorre tus catálogos (Komga, Kavita, Calibre…) carpeta por carpeta.", "sans", 14, CW, nil, { align = "center", color = MUTED }),
+            vs(12), button("Explorar catálogos", function() self:exploreCatalogs() end, { w = CW, h = px(50), size = 16 }))
+        add(vgap(bodyH - measure(items) - tail:getSize().h - px(24)), tail)
         return items
     end
-
-    -- filtros por fuente
-    local counts = {}
-    for _, b in ipairs(st.results) do counts[b.source_id] = (counts[b.source_id] or 0) + 1 end
-    local ps = { pill("Todas · " .. #st.results, st.filter == nil, function() st.filter, st.page = nil, 1; self:refresh("ui") end) }
-    for _, s in ipairs(Sources.list) do
-        if counts[s.id] then
-            ps[#ps + 1] = pill(s.name .. " · " .. counts[s.id], st.filter == s.id,
-                function() st.filter, st.page = s.id, 1; self:refresh("ui") end)
-        end
-    end
-    ps[#ps + 1] = pill("Explorar ›", false, function() self:exploreCatalogs() end)
-    add(flow(ps, CW))
     if #st.errors > 0 then
-        add(vs(8), para("No respondió " .. table.concat(st.errors, "; "), "sans", 12, CW, px(32), { color = MUTED }))
+        add(para("No respondió " .. table.concat(st.errors, "; "), "sans", 12, CW, px(32), { color = MUTED }))
     end
-    add(vs(16))
 
     local list = self:visibleResults()
     if #list == 0 then
-        add(vs(40), para("Sin resultados para «" .. st.query .. "» en " .. langName(self.store:lang()) .. ".",
+        add(vs(50), para("Sin resultados para «" .. st.query .. "» en " .. langName(self.store:lang()) .. ".",
             "serif", 22, CW, nil, { align = "center" }), vs(8),
-            para("Prueba con otras palabras o cambia el idioma en Inicio.", "sans", 14, CW, nil, { align = "center", color = MUTED }))
+            para("Prueba con otras palabras o cambia el idioma.", "sans", 14, CW, nil, { align = "center", color = MUTED }))
         return items
     end
 
-    local pages = math.max(1, math.ceil(#list / 8))
+    add(vs(14), label("RESULTADOS PARA «" .. st.query:upper() .. "»  ·  " .. #list), vs(4))
+    local study, rowH = self.store:isStudy(), px(68)
+    local room = bodyH - measure(items)
+    local per = math.max(1, math.floor(room / rowH))
+    local pages = 1
+    if #list > per then
+        per = math.max(1, math.floor((room - px(52)) / rowH))
+        pages = math.ceil(#list / per)
+    end
+    self.res_pages = pages
     st.page = math.max(1, math.min(pages, st.page or 1))
-    self:bookGrid(add, items, list, st.page, bodyH, "results")
-    add(vgap(bodyH - measure(items) - px(52)), self:pager(st.page, pages))
+    for i = (st.page - 1) * per + 1, math.min(#list, st.page * per) do
+        local b = list[i]
+        local meta = {}
+        if shortAuthor(b) ~= "" then meta[#meta + 1] = shortAuthor(b) end
+        if b.format then meta[#meta + 1] = b.format end
+        if self.store:findRecord(b) then meta[#meta + 1] = "ya lo tienes"
+        elseif study and self.store:inQueue(b) then meta[#meta + 1] = "en Por leer"
+        elseif b.year then meta[#meta + 1] = tostring(b.year) end
+        add(tap(box(CW, rowH - thin(1), col(
+                txt(b.title, "serif", 19, { bold = true, max_width = CW }), vs(4),
+                txt(table.concat(meta, " · "), "sans", 13, { color = MUTED, max_width = CW }))),
+                function() self:openDetail(b, "results") end,
+                study and function() self:toggleQueue(b) end or nil), rule(CW, thin(1)))
+    end
+    if pages > 1 then add(vgap(bodyH - measure(items) - px(52)), self:pager(st.page, pages)) end
     return items
 end
 

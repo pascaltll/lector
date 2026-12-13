@@ -57,6 +57,9 @@ local function tasteRows(self)
         { "Botones laterales", (self.store:get("buttons_invert", false) and "Arriba avanza, abajo retrocede"
             or "Abajo avanza, arriba retrocede") .. " · mantener: " .. (self.store:get("buttons_hold", false)
             and "menú y limpiar" or "lo decide la Boox"), function() self:chooseButtons() end },
+        { "Descubrir en el inicio", self.store:get("home_discover", false)
+            and "Se muestran temas para buscar libros nuevos" or "Oculto: el inicio es solo para tus libros",
+            function() self:toggle("home_discover", false) end },
         { "Barra de abajo", "Elige qué ves mientras lees", function() self:chooseFooter() end },
         { "Pantalla de reposo", ({ frase = "Uno de tus subrayados, distinto cada vez",
             portada = "La portada de tu libro", ninguna = "La que tengas en la Boox" })[

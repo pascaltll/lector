@@ -25,7 +25,7 @@ espacios. Se cambia con el botón de la cabecera (**Estudio →** / **← Lectur
 | Cabecera | Negra, «BIBLIOTECA · LECTURA» | Azul, «BIBLIOTECA · ESTUDIO» |
 | Carpeta | `Download/Libros` | `Download/Estudio/<Materia>/` |
 | Fuentes | Gutenberg, Open Library, Internet Archive, GitHub | arXiv, Open Library, Internet Archive, GitHub |
-| Inicio | Seguir leyendo, Descargados, Descubrir (géneros) | Seguir estudiando (con su materia), **Materias**, Recientes, Descubrir (áreas) |
+| Inicio | Último subrayado y el libro al pie; Descubrir solo si se activa en Ajustes | Seguir estudiando (con su materia), **Materias**, Recientes, Descubrir (áreas) |
 | Biblioteca | «Mis libros», filtros por estado | «Mis estudios», filtros por **materia** |
 | Idioma de búsqueda | Propio (por defecto Español) | Propio (por defecto Todos: los papers suelen estar en inglés) |
 | Búsqueda | La última búsqueda de cada espacio se guarda aparte | |
@@ -53,7 +53,9 @@ Cada espacio tiene su tema (`MODES[mode].paper/accent/tabs` en `biblioteca_kit.l
 fija `PAPER` y `ACCENT`):
 
 - **Lectura = librería**: fondo papel cálido, «Seguir leyendo» con portada grande, «Tu estantería»
-  (4 portadas sobre una balda), Descubrir. Barra: Inicio · Buscar · Mis libros · Ajustes.
+  (el último subrayado y el libro al pie, o el libro en grande si no hay; «Descubrir» se activa en Ajustes).
+  Cabecera «Lector» con raya doble, barra de abajo con iconos (`icons/`), Buscar en lista de texto y
+  Mis libros (Lectura) agrupado en Leyendo · Por empezar · Terminados: tocar abre, mantener da opciones. Barra: Inicio · Buscar · Mis libros · Ajustes.
 - **Estudio = escritorio**: fondo blanco, acento azul. Inicio con buscador (idioma a la derecha),
   «Seguir estudiando», **materias en lista** (el círculo marca dónde se descarga; la fila abre la
   materia) y los primeros de Por leer. Barra: Inicio · Buscar · **Por leer** · **Notas** · Ajustes.
@@ -324,7 +326,7 @@ Cómo está repartido:
 
 | `self.screen` | Método | Qué muestra |
 |---|---|---|
-| `home` | `page_home` | Pregunta, buscador, idioma, Seguir leyendo, Descargados, Descubrir |
+| `home` | `page_home` | Último subrayado y libro (Descubrir opcional) |
 | `results` | `page_results` | Filtros por fuente, cuadrícula 4×2 de portadas, paginador |
 | `detail` | `page_detail` | Ficha: portada, datos, Descargar y leer, otros formatos, **También en**, sinopsis, Más de este autor |
 | `library` | `page_library` | Sincronizar, descarga en curso, filtros, lista de libros |

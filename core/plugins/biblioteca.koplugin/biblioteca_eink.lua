@@ -13,7 +13,7 @@ Las portadas en color (pantalla Kaleido) dejan más restos: se limpian antes.
 
 Niveles (Ajustes → «Pantalla en Biblioteca»):
     limpia       destello en cada cambio de pantalla
-    equilibrada  (por defecto) destello al cambiar de pantalla; dentro de una, cada 5 cambios
+    equilibrada  (por defecto) destello cada 3 cambios de sección; dentro de una, cada 5
     rapida       casi sin destellos (cada 10 cambios)
 --]]
 local Device = require("device")
@@ -25,7 +25,7 @@ local Eink = {}
 
 Eink.LEVELS = {
     { id = "limpia", name = "Más limpia", desc = "Destello en cada cambio de pantalla: sin restos, algo más lento" },
-    { id = "equilibrada", name = "Equilibrada", desc = "Destello al cambiar de pantalla: negros siempre intensos" },
+    { id = "equilibrada", name = "Equilibrada", desc = "Cambios sin parpadeo; limpia cada pocos cambios" },
     { id = "rapida", name = "Más rápida", desc = "Casi sin destellos; usa «Limpiar pantalla» si quedan restos" },
 }
 local EVERY = { limpia = 1, equilibrada = 5, rapida = 10 }
@@ -46,9 +46,17 @@ local function clean(force)
     return "ui"
 end
 
---- Cambiar de pantalla (Inicio → Ajustes…). Sin limpieza completa, el negro se va
--- apagando con cada cambio mientras la barra de arriba (que no se redibuja) sigue intensa.
-function Eink.screen() return clean(Eink.level() ~= "rapida") end
+--- Cambiar de sección (Inicio → Ajustes…). Destellar siempre se nota como un parpadeo:
+-- en «equilibrada» se limpia cada tres cambios (antes si hay portadas en color).
+local SCREEN_EVERY = { limpia = 1, equilibrada = 3, rapida = 8 }
+function Eink.screen(images)
+    dirty = dirty + (images and 1.5 or 1)
+    if dirty >= SCREEN_EVERY[Eink.level()] then
+        dirty = 0
+        return "flashui"
+    end
+    return "ui"
+end
 
 --- Pasar página dentro de una lista o cuadrícula.
 function Eink.page(images) return clean(images and Eink.level() == "limpia") end

@@ -275,7 +275,11 @@ function Biblioteca:onReaderReady()
     local ok, err = pcall(Neo.opened, self.ui) -- lo subrayado en NeoReader
     if not ok then require("logger").warn("Biblioteca: subrayados de NeoReader:", err) end
     self.live = Live.new(self.ui, store)
-    if state.opening_msg then UIManager:close(state.opening_msg); state.opening_msg = nil end
+    if state.opening_msg then
+        UIManager:close(state.opening_msg); state.opening_msg = nil
+        -- una limpieza completa con la página ya puesta: si no, el aviso y la portada dejan huella
+        UIManager:scheduleIn(0.4, function() UIManager:setDirty(nil, "full") end)
+    end
     -- Con un libro abierto (desde Biblioteca o desde fuera) la ventana sobra debajo.
     if state.widget then UIManager:close(state.widget); state.widget = nil end
     pcall(self.applyRefreshProfile, self)
