@@ -103,10 +103,69 @@ function Biblioteca:chooseModeHere()
             self.ui:reloadDocument(function(file) Reading.apply(file, p.id) end)
         end } }
     end
+    if self.ui.paging then
+        local Framing = require("biblioteca_framing")
+        local framed = Framing.current(path)
+        lines[#lines + 1] = "• Encuadrar este libro: una caja de texto para todo el libro, sin saltos de letra"
+        buttons[#buttons + 1] = { { text = framed and "Quitar el encuadre del libro  ✓" or "Encuadrar este libro", callback = function()
+            UIManager:close(dlg)
+            if framed then
+                self.ui:reloadDocument(function(file) Framing.remove(file) end)
+            else
+                self:frameHere()
+            end
+        end } }
+    end
     buttons[#buttons + 1] = { { text = "Cancelar", callback = function() UIManager:close(dlg) end } }
     dlg = Dialogs.Sheet:new{
         title = "Modo de lectura" .. (scanned and " · libro escaneado" or "") .. "\n\n" .. table.concat(lines, "\n"),
         buttons = buttons,
+    }
+    UIManager:show(dlg)
+end
+
+--- «Encuadrar este libro»: mide páginas repartidas, enseña lo medido y, si se acepta, guarda una caja por paridad.
+function Biblioteca:frameHere()
+    local Dialogs = require("biblioteca_dialogs")
+    local Framing = require("biblioteca_framing")
+    local path = self.ui.document.file
+    local espera = Dialogs.Alert:new{ text = "Midiendo las páginas del libro…\n(unos segundos; en un escaneo grande puede tardar casi medio minuto)" }
+    UIManager:show(espera)
+    UIManager:forceRePaint()
+    local ok, res, motivo = pcall(Framing.measure, self.ui.document)
+    UIManager:close(espera)
+    if not ok then require("logger").err("Biblioteca encuadre:", res); res, motivo = nil, "error" end
+    if not res then
+        local razones = {
+            tamanos = "Las páginas de este libro miden cosas distintas (como en un escaneo): una caja fija no encaja. "
+                .. "Se deja el recorte automático, que sí se adapta a cada página.",
+            pocas = "No encontré páginas de texto suficientes para medir.",
+            error = "No se pudo medir este documento.",
+        }
+        UIManager:show(Dialogs.Alert:new{ text = razones[motivo] or razones.error })
+        return
+    end
+    local function pct(v) return string.format("%d %%", math.floor(v * 100 + 0.5)) end
+    local m = res.margins.odd
+    local resumen = string.format(
+        "Márgenes del texto (páginas impares): izquierda %s · derecha %s · arriba %s · abajo %s\n"
+        .. "Letra ×%.2f más grande que la página entera\n"
+        .. "%d páginas medidas (%d de texto); %s quedan fuera de la caja (láminas, capítulos…)",
+        pct(m[1]), pct(1 - m[3]), pct(m[2]), pct(1 - m[4]), res.gain, res.measured, res.texts, pct(res.outside))
+    if res.gain < 1.04 then
+        UIManager:show(Dialogs.Alert:new{ text = "Este libro ya está bien encuadrado.\n\n" .. resumen })
+        return
+    end
+    local dlg
+    dlg = Dialogs.Sheet:new{
+        title = "Encuadrar este libro\n\n" .. resumen,
+        buttons = {
+            { { text = "Aplicar", callback = function()
+                UIManager:close(dlg)
+                self.ui:reloadDocument(function(file) Framing.apply(file, res) end)
+            end } },
+            { { text = "Cancelar", callback = function() UIManager:close(dlg) end } },
+        },
     }
     UIManager:show(dlg)
 end

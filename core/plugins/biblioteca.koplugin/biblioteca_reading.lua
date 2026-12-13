@@ -138,6 +138,8 @@ function Reading.apply(path, id)
     if not values then return end
     local ds = DocSettings:open(path)
     for _, k in ipairs(KEYS) do ds:delSetting(k) end
+    ds:delSetting("bbox") -- un modo nuevo anula el encuadre por libro (biblioteca_framing.lua)
+    ds:delSetting("biblioteca_framing")
     for k, v in pairs(values) do ds:saveSetting(k, v) end
     ds:saveSetting("biblioteca_view", id)
     ds:flush()
