@@ -200,6 +200,15 @@ Biblioteca. Al tocarla abre KOReader **directamente en el plugin**:
 - `biblioteca://salir` (en `LeerActivity`): va a la pantalla de inicio de la Boox; lo usa la
   × de Biblioteca (v1.4).
 - Icono: `res/drawable/ic_launcher.xml` (libro abierto + lupa azul).
+- Traductor (`TraducirActivity`): dos motores, los dos sin internet una vez bajados.
+  - **Modelo ligero** (ML Kit, por defecto): rápido, bueno para palabras y frases cortas.
+    Si la «traducción» sale igual que el texto (idioma de origen mal detectado), intercambia origen y destino una vez.
+  - **Modelo grande** (botón «Modelo grande», `OpusMt.kt`): Opus-MT en ONNX (Xenova/opus-mt-XX-YY, cuantizado),
+    el respaldo cuando el ligero traduce mal; ≈115 MB por dirección (es/en/ru, las seis), que se baja de Hugging
+    Face la primera vez que se pide (hace falta wifi) a `Android/data/dev.boox.lanzador/files/opus/<origen>-<destino>/`.
+    Decodificación voraz con memoria de claves/valores; parte el texto en frases de ≤300 caracteres; muestra el tiempo
+    en el título (≈5 s para dos frases en la Boox, con la carga del modelo incluida).
+    El partido en piezas (SentencePiece unigram, Viterbi) está hecho en Kotlin leyendo `source.spm`.
 - Compilar: `cd lanzador && ./gradlew assembleDebug`; instalar:
   `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
 - Onyx la congela sola (`enabled=3`): excluirla en Boox → Ajustes de apps → congelar.

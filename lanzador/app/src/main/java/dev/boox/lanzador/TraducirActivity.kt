@@ -8,6 +8,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import java.io.File
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -37,6 +38,10 @@ class TraducirActivity : Activity() {
     private var origen = TranslateLanguage.ENGLISH
     private var destino = TranslateLanguage.SPANISH
     private var traductor: Translator? = null
+    // El modelo grande (Opus-MT) es el respaldo cuando el ligero (ML Kit) traduce mal; se elige a mano.
+    private var grande = false
+    private var generacion = 0 // para ignorar el resultado de una traducción que ya no es la pedida
+    private val opus by lazy { OpusMt(File(getExternalFilesDir(null), "opus")) }
     private lateinit var resultado: TextView
     private lateinit var titulo: TextView
     private lateinit var botones: LinearLayout
@@ -184,6 +189,41 @@ class TraducirActivity : Activity() {
                 traducir()
             })
         }
+        poner(boton(if (grande) "Modelo ligero" else "Modelo grande", grande) {
+            grande = !grande
+            traducir()
+        })
+    }
+
+    /** Traduce con Opus-MT. La primera vez de cada dirección baja el modelo (hace falta wifi). */
+    private fun traducirGrande() {
+        val par = "$origen-$destino"
+        val mia = ++generacion
+        fun ahora(f: () -> Unit) = runOnUiThread { if (mia == generacion) f() }
+        Thread {
+            try {
+                if (!opus.disponible(par)) {
+                    ahora { resultado.text = "Bajando el modelo grande (${idiomas[origen]} → ${idiomas[destino]}, ≈115 MB)…" }
+                    var ultimo = -1
+                    opus.bajar(par) { pct ->
+                        if (pct != ultimo) { ultimo = pct; ahora { resultado.text = "Bajando el modelo grande… $pct %" } }
+                    }
+                }
+                ahora { resultado.text = "Traduciendo con el modelo grande…" }
+                val inicio = System.nanoTime()
+                val fuera = opus.traducir(par, texto)
+                val seg = (System.nanoTime() - inicio) / 100_000_000 / 10.0 // décimas de segundo
+                ahora {
+                    resultado.text = fuera.ifEmpty { "No salió ninguna traducción." }
+                    titulo.text = titulo.text.toString() + " · $seg s"
+                }
+            } catch (e: Throwable) {
+                ahora {
+                    resultado.text = "No se pudo con el modelo grande: ${e.message ?: e.javaClass.simpleName}. " +
+                        "Si es la primera vez, conecta el wifi."
+                }
+            }
+        }.start()
     }
 
     // Si el idioma de origen se detectó mal (una palabra suelta en español tomada por inglés), la «traducción»
@@ -196,6 +236,13 @@ class TraducirActivity : Activity() {
         titulo.text = "${idiomas[origen]} → ${idiomas[destino]}".uppercase()
         resultado.text = "Traduciendo…"
         traductor?.close()
+        traductor = null
+        generacion++
+        if (grande) {
+            titulo.text = titulo.text.toString() + " · MODELO GRANDE"
+            traducirGrande()
+            return
+        }
         val t = Translation.getClient(
             TranslatorOptions.Builder().setSourceLanguage(origen).setTargetLanguage(destino).build(),
         )
@@ -242,6 +289,8 @@ class TraducirActivity : Activity() {
 
     override fun onDestroy() {
         traductor?.close()
+        generacion++
+        if (grande) Thread { opus.liberar() }.start()
         super.onDestroy()
     }
 }

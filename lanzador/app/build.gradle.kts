@@ -25,5 +25,6 @@ android {
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 
 dependencies {
-    implementation("com.google.mlkit:translate:17.0.3") // traducción sin internet
+    implementation("com.google.mlkit:translate:17.0.3") // traducción sin internet (el modelo ligero)
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0") // motor del modelo grande (Opus-MT)
 }
