@@ -128,13 +128,20 @@ end
 function Biblioteca:frameHere()
     local Dialogs = require("biblioteca_dialogs")
     local Framing = require("biblioteca_framing")
-    local path = self.ui.document.file
-    local espera = Dialogs.Alert:new{ text = "Midiendo las páginas del libro…\n(unos segundos; si el libro es grande, hasta un minuto)" }
+    local espera = Dialogs.Alert:new{ text = "Midiendo las páginas del libro…\n(unos segundos; puedes seguir tocando la pantalla)" }
     UIManager:show(espera)
-    UIManager:forceRePaint()
-    local ok, res, motivo = pcall(Framing.measure, self.ui.document)
-    UIManager:close(espera)
-    if not ok then require("logger").err("Biblioteca encuadre:", res); res, motivo = nil, "error" end
+    local doc = self.ui.document
+    local ui = self.ui
+    Framing.measure(doc, nil, function(res, motivo)
+        UIManager:close(espera)
+        self:frameResult(res, motivo)
+    end, function() return ui.document == doc end)
+end
+
+--- Muestra el resultado de medir: el resumen con «Aplicar», o por qué no se puede encuadrar.
+function Biblioteca:frameResult(res, motivo)
+    local Dialogs = require("biblioteca_dialogs")
+    local Framing = require("biblioteca_framing")
     if not res then
         local razones = {
             tamanos = "Las páginas de este libro miden cosas distintas (como en un escaneo): una caja fija no encaja. "

@@ -235,11 +235,14 @@ function Framing.grayOf(bb, bw, bh)
     return g
 end
 
---- Mide el documento abierto (PDF/DjVu). `progress(i, n)` se llama entre páginas.
--- Devuelve el resultado de `combine` o nil y el motivo.
-function Framing.measure(doc, progress)
+--- Mide el documento abierto (PDF/DjVu) SIN bloquear la pantalla: una página por turno del bucle de KOReader.
+-- (Medir de golpe congelaba la app hasta 45 s y Android mostraba «no responde» a los 5 s.)
+-- `progress(i, n)` se llama entre páginas; `done(resultado)` o `done(nil, motivo)` al terminar.
+-- Devuelve una función `cancel()`; también se detiene sola si el documento deja de ser el abierto.
+function Framing.measure(doc, progress, done, isOpen)
+    local UIManager = require("ui/uimanager")
     local n = doc:getPageCount()
-    if n < 8 then return nil, "pocas" end
+    if n < 8 then done(nil, "pocas"); return function() end end
     local want = math.min(40, n)
     local samples, dims = {}, {}
     local pages, seen = {}, {}
@@ -254,14 +257,23 @@ function Framing.measure(doc, progress)
     end
     -- un escaneo con tamaños distintos no se puede encuadrar: se rechaza ya, sin pintar 40 páginas grandes
     local _, _, varied = Framing.sizes(dims)
-    if varied then return nil, "tamanos" end
-    local t0 = os.time()
-    for i, p in ipairs(pages) do
+    if varied then done(nil, "tamanos"); return function() end end
+
+    local cancelled, t0, i = false, os.time(), 0
+    local function finish(res, why)
+        if not cancelled then done(res, why) end
+    end
+    local step
+    local function stepBody()
+        if cancelled then return end
+        if isOpen and not isOpen() then cancelled = true; return end
+        i = i + 1
         -- salida temprana: si tras 10 páginas casi ninguna da caja (escaneo con papel gris, mucho ruido) no se sigue,
-        -- y nunca se deja la pantalla bloqueada más de ~45 s
-        if i > 10 and #samples < 3 then return nil, "pocas" end
-        if os.time() - t0 > Framing.MAX_SECONDS then break end
+        -- y nunca se mide más de ~45 s
+        if i > 10 and #samples < 3 then return finish(nil, "pocas") end
+        if i > #pages or os.time() - t0 > Framing.MAX_SECONDS then return finish(Framing.combine(samples, dims)) end
         if progress then progress(i, #pages) end
+        local p = pages[i]
         local dim = doc:getNativePageDimensions(p)
         -- gamma y saturación explícitas: renderPage no admite nil en ellas
         local ok, tile = pcall(doc.renderPage, doc, p, nil, 1.1, 0, doc.GAMMA_NO_GAMMA or 1.0, 1.0)
@@ -275,8 +287,17 @@ function Framing.measure(doc, progress)
                 samples[#samples + 1] = { page = p, box = { x0, y0, x1, y1 }, ink = ink, w = dim.w, h = dim.h }
             end
         end
+        UIManager:scheduleIn(0.05, step) -- deja pasar los toques entre página y página
     end
-    return Framing.combine(samples, dims)
+    step = function()
+        local ok, err = pcall(stepBody)
+        if not ok then
+            require("logger").err("Biblioteca encuadre:", err)
+            finish(nil, "error")
+        end
+    end
+    UIManager:scheduleIn(0.05, step)
+    return function() cancelled = true end
 end
 
 ----------------------------------------------------------------- guardar / quitar

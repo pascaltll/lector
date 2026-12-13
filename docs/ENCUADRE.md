@@ -24,5 +24,12 @@ Sirve de base para `biblioteca_framing.lua` («Encuadrar este libro»).
 
 - Las láminas a sangre que quedan fuera de la caja pueden perder un borde. KOReader permite una caja por página
   concreta (`bbox[pagina]`), pero medir las 448 páginas llevaría demasiado; queda como mejora.
-- Medir un libro con páginas grandes puede tardar hasta un minuto (se avisa en pantalla). Si el tamaño de página varía
+- Medir un libro con páginas grandes puede tardar hasta ~45 s, pero va página a página en el bucle de KOReader
+  (sin bloquear: antes la pantalla se congelaba y Android mostraba «no responde»). Si el tamaño de página varía
   (escaneos) se rechaza al instante, sin pintar páginas.
+
+## Escaneos grandes y «no responde»
+
+El PDF de Fujimori (JPX de 1900×3226 px por página) tarda 2–4 s en pasar de página (4 s con recorte automático, 2 s con
+«Página original»); si se pulsa rápido, las teclas se encolan y Android muestra «no responde» a los 5 s. La memoria no
+es el problema (la app usa ~135 MB). Para esos libros conviene «Abrir en el lector de Boox» (NeoReader).
